@@ -2,125 +2,114 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-gold: #B89642;
-  --color-gold-light: #E0CA92;
-  --color-olive: #6F7A4A;
-  --color-paprika: #C6362B;
-  --color-ink: #241C10;
-  --color-chalk: #EDE6D6;
-  --color-sidebar: #191919;
+  --color-papel: #F3F4F1;
+  --color-cartao: #FFFFFF;
+  --color-tinta: #1B1F1C;
+  --color-tinta-suave: #5B635E;
+  --color-linha: #DADDD8;
 
-  --color-surface: #FFFFFF;
-  --color-surface-alt: #F5F5F5;
-  --color-text: #1A1A1A;
-  --color-text-muted: #6B7280;
-  --color-border: #E5E7EB;
+  --color-verde: #1E3A2F;
+  --color-verde-fundo: #13261F;
+  --color-verde-texto: #1E3A2F;
+  --color-verde-claro: #E3EBE6;
+  --color-acao: #1E3A2F;
+  --color-acao-hover: #172F26;
 
-  --font-heading: "Montserrat", sans-serif;
-  --font-body: "Poppins", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-ouro: #C9A23F;
+  --color-ouro-hover: #B8912F;
+  --color-ouro-forte: #8A6B1F;
+  --color-sobre-ouro: #1B1F1C;
 
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
-  --radius-xl: 40px;
+  --color-tomate: #C2412D;
+  --color-tomate-claro: #FBE9E5;
+  --color-tomate-texto: #8E2A1B;
+  --color-ambar: #C7811A;
+  --color-ok: #2F7A4C;
+
+  --color-lateral-texto: #C8D5CD;
+  --color-lateral-grupo: #8FA79A;
+  --color-lateral-ativo: #FFFFFF;
+  --color-lateral-ativo-texto: #1E3A2F;
+  --color-lateral-cont: #8A6B1F;
+
+  --color-cozinha-texto: #EEF3F0;
+  --color-cozinha-suave: #A9BDB2;
+  --color-cozinha-comanda: #FAFAF7;
+  --color-cozinha-preparo: #E3A23E;
+  --color-cozinha-pronto: #4FB27A;
+
+  --color-grafico-vendas: #1B7F4E;
+  --color-grafico-gastos: #B5841E;
+
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Archivo", "DM Sans", system-ui, sans-serif;
 }
 
 .dark {
   color-scheme: dark;
-  --color-surface: #1F1F1F;
-  --color-surface-alt: #141414;
-  --color-text: #F5F5F5;
-  --color-text-muted: #9CA3AF;
-  --color-border: #333333;
+  --color-papel: #0F1813;
+  --color-cartao: #17231D;
+  --color-tinta: #E7EDE9;
+  --color-tinta-suave: #9AAEA2;
+  --color-linha: #2A3A31;
+  --color-verde-texto: #8FD1AC;
+  --color-verde-claro: #1F3A2D;
+  --color-acao: #2E5E49;
+  --color-acao-hover: #376D55;
+  --color-ouro: #D6B04E;
+  --color-ouro-hover: #E0BD5E;
+  --color-ouro-forte: #E3C46F;
+  --color-tomate: #E26B53;
+  --color-tomate-claro: #3A1D17;
+  --color-tomate-texto: #F4B3A3;
+  --color-ambar: #E3A23E;
+  --color-ok: #5DBE86;
+  --color-lateral-ativo: #2E5242;
+  --color-lateral-ativo-texto: #FFFFFF;
+  --color-lateral-cont: #E3C46F;
+  --color-grafico-vendas: #4CB582;
+  --color-grafico-gastos: #C48A2C;
 }
 
-.bg-gold-gradient {
-  background: linear-gradient(90deg, #B89642, #E0CA92, #B89642);
+.claro {
+  color-scheme: light;
+  --color-papel: #F3F4F1;
+  --color-cartao: #FFFFFF;
+  --color-tinta: #1B1F1C;
+  --color-tinta-suave: #5B635E;
+  --color-linha: #DADDD8;
+  --color-verde-texto: #1E3A2F;
+  --color-verde-claro: #E3EBE6;
+  --color-acao: #1E3A2F;
+  --color-acao-hover: #172F26;
+  --color-ouro: #C9A23F;
+  --color-ouro-hover: #B8912F;
+  --color-ouro-forte: #8A6B1F;
+  --color-tomate: #C2412D;
+  --color-tomate-claro: #FBE9E5;
+  --color-tomate-texto: #8E2A1B;
+  --color-ambar: #C7811A;
+  --color-ok: #2F7A4C;
+  --color-grafico-vendas: #1B7F4E;
+  --color-grafico-gastos: #B5841E;
+  color: var(--color-tinta);
 }
 
-.bg-gold-gradient-diagonal {
-  background: linear-gradient(135deg, #B89642, #E0CA92);
+@utility largura-estreita {
+  font-stretch: 75%;
 }
 
-.bg-page-gradient {
-  background: linear-gradient(180deg, #FBF8F2 0%, #F3EEE2 100%);
+@utility largura-larga {
+  font-stretch: 108%;
 }
 
-.dark .bg-page-gradient {
-  background: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
-}
-
-.bg-card-soft {
-  background: linear-gradient(135deg, #FFFFFF 0%, #FAF7F0 100%);
-}
-
-.dark .bg-card-soft {
-  background: linear-gradient(135deg, #1F1F1F 0%, #1A1A1A 100%);
-}
-
-.text-gold-contrast {
-  color: var(--color-ink);
-}
-
-.bg-awning-stripes {
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--color-gold) 0px,
-    var(--color-gold) 22px,
-    var(--color-gold-light) 22px,
-    var(--color-gold-light) 44px
-  );
-}
-
-@keyframes ticket-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Efeito de cupom rasgado — usado em pontos de destaque (comanda de login, tickets de pedido) */
-.ticket-edge-top,
-.ticket-edge-bottom {
-  position: relative;
-}
-
-.ticket-edge-top::before,
-.ticket-edge-bottom::after {
-  content: "";
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  height: 13px;
-  background: inherit;
-  -webkit-mask-image: radial-gradient(circle at 7px 7px, transparent 6.5px, black 7px);
-  mask-image: radial-gradient(circle at 7px 7px, transparent 6.5px, black 7px);
-  -webkit-mask-size: 14px 14px;
-  mask-size: 14px 14px;
-  -webkit-mask-repeat: repeat-x;
-  mask-repeat: repeat-x;
-}
-
-.ticket-edge-top::before {
-  top: -6px;
-}
-
-.ticket-edge-bottom::after {
-  bottom: -6px;
-}
-
-@keyframes ticket-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-papel);
+  color: var(--color-tinta);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,23 +120,4 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-}
-
-/* Selo carimbado — status concluído, como um carimbo de tinta na comanda */
-.stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  border: 1.5px solid currentColor;
-  border-radius: 4px;
-  padding: 0.0625rem 0.4rem;
-  transform: rotate(-3deg);
-  font-family: var(--font-mono);
-  letter-spacing: 0.08em;
-}
-
-body {
-  font-family: var(--font-body);
-  background-color: var(--color-surface-alt);
-  color: var(--color-text);
 }

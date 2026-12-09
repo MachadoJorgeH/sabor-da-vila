@@ -17,3 +17,9 @@ export function formatarDataHoraISO(iso?: string): string {
     minute: "2-digit",
   });
 }
+
+export function formatarDiaPorExtenso(data: Date): string {
+  const semana = data.toLocaleDateString("pt-BR", { weekday: "long" }).replace("-feira", "");
+  const diaMes = data.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)}, ${diaMes}`;
+}

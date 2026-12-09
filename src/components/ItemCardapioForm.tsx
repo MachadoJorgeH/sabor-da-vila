@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, ImagePlus, Trash2, UtensilsCrossed } from "lucide-react";
+import { UtensilsCrossed } from "lucide-react";
+import Botao from "./ui/Botao";
+import Campo from "./ui/Campo";
+import { classeCampo } from "./ui/estilos";
 import { CATEGORIAS_CARDAPIO } from "../types/cardapio";
 import type { ItemCardapio, CategoriaCardapio, FotoAcao } from "../types/cardapio";
 
@@ -90,67 +93,56 @@ export default function ItemCardapioForm({ inicial, salvando, onSubmit }: ItemCa
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 sm:items-end">
-        <div className="flex-1 sm:min-w-40">
-          <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-            Item
-          </label>
+      <Campo rotulo="Nome do item">
+        <input
+          name="item"
+          autoComplete="off"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          placeholder="Ex.: X-Salada"
+          className={classeCampo}
+        />
+      </Campo>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Campo rotulo="Categoria">
+          <select
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value as CategoriaCardapio)}
+            className={classeCampo}
+          >
+            {CATEGORIAS_CARDAPIO.map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+        </Campo>
+
+        <Campo rotulo="Preço (R$)">
           <input
-            name="item"
-            autoComplete="off"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            placeholder="Ex: X-Salada…"
-            className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            value={preco}
+            onChange={(e) => setPreco(e.target.value)}
+            placeholder="0,00"
+            className={classeCampo}
           />
-        </div>
-
-        <div className="grid grid-cols-2 sm:flex gap-4">
-          <div className="sm:w-44">
-            <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-              Categoria
-            </label>
-            <select
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value as CategoriaCardapio)}
-              className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
-            >
-              {CATEGORIAS_CARDAPIO.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:w-32">
-            <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-              Preço (R$)
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={preco}
-              onChange={(e) => setPreco(e.target.value)}
-              placeholder="0,00"
-              className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
-            />
-          </div>
-        </div>
+        </Campo>
       </div>
 
       <div>
-        <span className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-          Foto
-        </span>
+        <span className="mb-1.5 block text-[13.5px] font-semibold">Foto</span>
         <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-md border border-border bg-surface-alt overflow-hidden flex items-center justify-center shrink-0">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-linha bg-papel">
             {imagemMostrada ? (
-              <img src={imagemMostrada} alt="Prévia do item" className="w-full h-full object-cover" />
+              <img src={imagemMostrada} alt="Prévia do item" className="h-full w-full object-cover" />
             ) : (
-              <UtensilsCrossed size={22} className="text-text-muted" />
+              <UtensilsCrossed size={22} className="text-tinta-suave" />
             )}
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col items-start gap-2">
             <input
               ref={inputFileRef}
               type="file"
@@ -158,37 +150,22 @@ export default function ItemCardapioForm({ inicial, salvando, onSubmit }: ItemCa
               onChange={handleEscolherArquivo}
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={() => inputFileRef.current?.click()}
-              className="inline-flex items-center gap-2 border border-border rounded-md px-3 py-2 text-sm text-text hover:bg-surface-alt transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              <ImagePlus size={16} />
-              {imagemMostrada ? "Trocar foto" : "Adicionar foto"}
-            </button>
+            <Botao onClick={() => inputFileRef.current?.click()}>
+              {imagemMostrada ? "Trocar foto" : "Escolher foto"}
+            </Botao>
             {imagemMostrada && (
-              <button
-                type="button"
-                onClick={handleRemoverFoto}
-                className="inline-flex items-center gap-2 text-sm text-text-muted hover:text-paprika transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-paprika rounded-md px-1"
-              >
-                <Trash2 size={15} />
-                Remover foto
-              </button>
+              <Botao variante="texto" onClick={handleRemoverFoto}>
+                Tirar foto
+              </Botao>
             )}
           </div>
         </div>
-        {erroFoto && <p className="mt-2 text-sm text-paprika">{erroFoto}</p>}
+        {erroFoto && <p className="mt-2 text-sm text-tomate">{erroFoto}</p>}
       </div>
 
-      <button
-        type="submit"
-        disabled={salvando}
-        className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gold-gradient hover:opacity-90 transition-opacity text-gold-contrast font-heading font-semibold px-5 py-3 sm:py-2.5 rounded-md disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
-      >
-        {editando ? <Pencil size={18} /> : <Plus size={18} />}
+      <Botao type="submit" variante="principal" cheio disabled={salvando}>
         {editando ? "Salvar alterações" : "Adicionar ao cardápio"}
-      </button>
+      </Botao>
     </form>
   );
 }

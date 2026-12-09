@@ -1,123 +1,91 @@
 import { useState } from "react";
-import { Search, UtensilsCrossed } from "lucide-react";
 import { CATEGORIAS_CARDAPIO } from "../types/cardapio";
 import type { ItemCardapio, CategoriaCardapio } from "../types/cardapio";
 import { formatarMoeda } from "../utils/formatCurrency";
 import { normalizar } from "../utils/texto";
+import Abas from "./ui/Abas";
+import Campo from "./ui/Campo";
+import Contador from "./ui/Contador";
+import { classeCampo } from "./ui/estilos";
+
+type Filtro = CategoriaCardapio | "todos";
 
 interface SeletorItensPedidoProps {
   itens: ItemCardapio[];
   quantidades: Record<string, number>;
-  onAdicionar: (item: ItemCardapio) => void;
+  onAlterar: (item: ItemCardapio, delta: number) => void;
 }
 
-export default function SeletorItensPedido({
-  itens,
-  quantidades,
-  onAdicionar,
-}: SeletorItensPedidoProps) {
+export default function SeletorItensPedido({ itens, quantidades, onAlterar }: SeletorItensPedidoProps) {
   const [busca, setBusca] = useState("");
-  const [categoriaFiltro, setCategoriaFiltro] = useState<CategoriaCardapio | "todos">("todos");
+  const [categoria, setCategoria] = useState<Filtro>("todos");
 
   const termo = normalizar(busca);
   const filtrados = itens.filter((item) => {
-    if (categoriaFiltro !== "todos" && item.categoria !== categoriaFiltro) return false;
-    if (termo && !normalizar(item.nome).includes(termo)) return false;
-    return true;
+    if (termo) return normalizar(item.nome).includes(termo);
+    return categoria === "todos" || item.categoria === categoria;
   });
 
   return (
-    <div className="space-y-4">
-      <div className="relative">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+    <div>
+      <Campo rotulo="Buscar no cardápio">
         <input
           type="search"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar item…"
-          className="w-full border border-border rounded-md pl-9 pr-3 py-2.5 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
+          placeholder="Digite o nome do item"
+          className={classeCampo}
         />
-      </div>
+      </Campo>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => setCategoriaFiltro("todos")}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-heading font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-            categoriaFiltro === "todos"
-              ? "border-gold text-gold bg-gold/5"
-              : "border-border text-text-muted hover:text-text"
-          }`}
-        >
-          Todos
-        </button>
-        {CATEGORIAS_CARDAPIO.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoriaFiltro(cat)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-heading font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-              categoriaFiltro === cat
-                ? "border-gold text-gold bg-gold/5"
-                : "border-border text-text-muted hover:text-text"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {!termo && (
+        <Abas
+          rotulo="Categorias do cardápio"
+          className="mt-3"
+          ativa={categoria}
+          onMudar={setCategoria}
+          abas={[
+            { valor: "todos", rotulo: "Todos" },
+            ...CATEGORIAS_CARDAPIO.map((cat) => ({ valor: cat, rotulo: cat })),
+          ]}
+        />
+      )}
 
-      {CATEGORIAS_CARDAPIO.map((categoria) => {
-        const doCategoria = filtrados.filter((item) => item.categoria === categoria);
-        if (doCategoria.length === 0) return null;
-
-        return (
-          <div key={categoria}>
-            <p className="font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-2">
-              {categoria}
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-              {doCategoria.map((item) => {
-                const qtd = item.id ? quantidades[item.id] ?? 0 : 0;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onAdicionar(item)}
-                    className={`relative flex flex-col text-left border rounded-md overflow-hidden transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-                      qtd > 0 ? "border-gold" : "border-border hover:border-gold/50"
-                    }`}
-                  >
-                    <div className="aspect-square bg-surface-alt flex items-center justify-center overflow-hidden">
-                      {item.foto ? (
-                        <img src={item.foto} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <UtensilsCrossed size={22} className="text-text-muted/40" strokeWidth={1.5} />
-                      )}
-                    </div>
-                    <div className="p-2">
-                      <p className="text-xs font-medium text-text leading-tight line-clamp-2">
-                        {item.nome}
-                      </p>
-                      <span className="font-mono text-[11px] text-gold">
-                        {formatarMoeda(item.preco)}
-                      </span>
-                    </div>
-                    {qtd > 0 && (
-                      <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-gold text-gold-contrast text-[11px] font-mono font-bold flex items-center justify-center">
-                        {qtd}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+      <ul className="mt-1">
+        {filtrados.map((item) => {
+          const qtd = item.id ? (quantidades[item.id] ?? 0) : 0;
+          return (
+            <li
+              key={item.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-2.5 border-b border-linha py-2.5"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">{item.nome}</p>
+                <p className="text-[13.5px] text-tinta-suave tabular-nums">{formatarMoeda(item.preco)}</p>
+              </div>
+              {qtd > 0 ? (
+                <Contador
+                  nome={item.nome}
+                  quantidade={qtd}
+                  onMenos={() => onAlterar(item, -1)}
+                  onMais={() => onAlterar(item, 1)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onAlterar(item, 1)}
+                  className="rounded-md bg-verde-claro px-3.5 py-2 text-sm font-semibold text-verde-texto transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ouro"
+                >
+                  Adicionar
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       {filtrados.length === 0 && (
-        <p className="text-center text-sm text-text-muted py-6">Nenhum item encontrado</p>
+        <p className="py-6 text-center text-sm text-tinta-suave">Nenhum item com esse nome.</p>
       )}
     </div>
   );

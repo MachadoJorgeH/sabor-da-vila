@@ -26,20 +26,20 @@ export default function Modal({ aberto, onFechar, titulo, children }: ModalProps
       onClick={(e) => {
         if (e.target === ref.current) onFechar();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg bg-card-soft text-text shadow-xl backdrop:bg-black/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-linha bg-cartao text-tinta shadow-xl backdrop:bg-black/50"
     >
-      <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <h2 className="font-heading font-semibold text-text">{titulo}</h2>
+      <div className="flex items-center justify-between px-5 pt-5 pb-3">
+        <h2 className="font-display largura-larga font-extrabold text-xl">{titulo}</h2>
         <button
           type="button"
           onClick={onFechar}
           aria-label="Fechar"
-          className="p-2 -m-2 rounded-full text-text-muted hover:text-text hover:bg-surface-alt transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          className="p-2 -m-2 rounded-md text-tinta-suave hover:text-tinta hover:bg-papel transition-colors focus-visible:outline-2 focus-visible:outline-ouro"
         >
           <X size={18} />
         </button>
       </div>
-      <div className="px-5 py-5">{children}</div>
+      <div className="px-5 pb-5">{children}</div>
     </dialog>
   );
 }

@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { Plus, Pencil, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
+import Botao from "./ui/Botao";
+import Campo from "./ui/Campo";
+import { classeCampo } from "./ui/estilos";
 import { ApiError } from "../api/client";
 import { ROLES, LABEL_ROLE } from "../types/usuario";
 import type { Usuario, RoleUsuario } from "../types/usuario";
@@ -15,11 +18,6 @@ interface UsuarioFormProps {
   }) => void | Promise<void>;
 }
 
-const inputClass =
-  "w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text";
-const labelClass =
-  "block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5";
-
 export default function UsuarioForm({ inicial, salvando, onSubmit }: UsuarioFormProps) {
   const editando = inicial !== undefined;
   const [email, setEmail] = useState(inicial?.email ?? "");
@@ -27,7 +25,6 @@ export default function UsuarioForm({ inicial, salvando, onSubmit }: UsuarioForm
   const [senha, setSenha] = useState("");
   const [role, setRole] = useState<RoleUsuario>(inicial?.role ?? "operator");
   const [erro, setErro] = useState("");
-  const [sucesso, setSucesso] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -36,7 +33,6 @@ export default function UsuarioForm({ inicial, salvando, onSubmit }: UsuarioForm
     if (!editando && (!email || !senha)) return;
 
     setErro("");
-    setSucesso("");
     try {
       await onSubmit({ email, senha, nome, role });
     } catch (err) {
@@ -50,105 +46,77 @@ export default function UsuarioForm({ inicial, salvando, onSubmit }: UsuarioForm
       return;
     }
 
-    if (!editando) {
-      setSucesso(`Funcionário "${nome}" adicionado.`);
-      setEmail("");
-      setNome("");
-      setSenha("");
-      setRole("operator");
-    } else {
-      setSenha("");
-    }
+    setSenha("");
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
-        <div className="flex-1 sm:min-w-52">
-          <label className={labelClass}>E-mail</label>
-          {editando ? (
-            <p className="px-3 py-2 text-sm font-mono text-text-muted truncate">{email}</p>
-          ) : (
-            <input
-              type="email"
-              autoComplete="off"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="funcionario@sabordavila.com"
-              className={inputClass}
-            />
-          )}
+      {editando ? (
+        <div>
+          <span className="mb-1.5 block text-[13.5px] font-semibold">E-mail</span>
+          <p className="truncate text-tinta-suave">{email}</p>
         </div>
-
-        <div className="flex-1 sm:min-w-40">
-          <label className={labelClass}>Nome</label>
+      ) : (
+        <Campo rotulo="E-mail">
           <input
+            type="email"
             autoComplete="off"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            placeholder="Ex: Maria"
-            className={inputClass}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="nome@exemplo.com"
+            className={classeCampo}
           />
-        </div>
-      </div>
+        </Campo>
+      )}
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="sm:w-52">
-          <label className={labelClass}>Função</label>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as RoleUsuario)}
-            className={inputClass}
+      <Campo rotulo="Nome">
+        <input
+          autoComplete="off"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          placeholder="Ex.: Maria"
+          className={classeCampo}
+        />
+      </Campo>
+
+      <Campo rotulo="Função">
+        <select value={role} onChange={(e) => setRole(e.target.value as RoleUsuario)} className={classeCampo}>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>{LABEL_ROLE[r]}</option>
+          ))}
+        </select>
+      </Campo>
+
+      <Campo rotulo={editando ? "Nova senha (opcional)" : "Senha"}>
+        <div className="relative">
+          <input
+            type={mostrarSenha ? "text" : "password"}
+            autoComplete="new-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            placeholder={editando ? "Deixe em branco para manter a atual" : "Mínimo de 6 caracteres"}
+            className={`${classeCampo} pr-11`}
+          />
+          <button
+            type="button"
+            onClick={() => setMostrarSenha((v) => !v)}
+            aria-label={mostrarSenha ? "Esconder senha" : "Mostrar senha"}
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-tinta-suave hover:text-tinta focus-visible:outline-2 focus-visible:outline-ouro"
           >
-            {ROLES.map((r) => (
-              <option key={r} value={r}>{LABEL_ROLE[r]}</option>
-            ))}
-          </select>
+            {mostrarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
         </div>
-
-        <div className="flex-1 sm:min-w-40">
-          <label className={labelClass}>{editando ? "Nova senha (opcional)" : "Senha"}</label>
-          <div className="relative">
-            <input
-              type={mostrarSenha ? "text" : "password"}
-              autoComplete="new-password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder={editando ? "Deixe em branco para manter" : "Mín. 6 caracteres"}
-              className={`${inputClass} pr-10`}
-            />
-            <button
-              type="button"
-              onClick={() => setMostrarSenha((v) => !v)}
-              aria-label={mostrarSenha ? "Esconder senha" : "Mostrar senha"}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-text-muted hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              {mostrarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-        </div>
-      </div>
+      </Campo>
 
       {erro && (
-        <p role="alert" aria-live="polite" className="text-sm text-paprika">
+        <p role="alert" className="rounded-md bg-tomate-claro px-3 py-2 text-sm font-semibold text-tomate-texto">
           {erro}
         </p>
       )}
 
-      {sucesso && (
-        <p role="status" aria-live="polite" className="text-sm text-olive">
-          {sucesso}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={salvando}
-        className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gold-gradient hover:opacity-90 transition-opacity text-gold-contrast font-heading font-semibold px-5 py-3 sm:py-2.5 rounded-md disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
-      >
-        {editando ? <Pencil size={18} /> : <Plus size={18} />}
-        {editando ? "Salvar alterações" : "Adicionar funcionário"}
-      </button>
+      <Botao type="submit" variante="principal" cheio disabled={salvando}>
+        {editando ? "Salvar alterações" : "Adicionar usuário"}
+      </Botao>
     </form>
   );
 }
