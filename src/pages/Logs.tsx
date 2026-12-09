@@ -4,14 +4,8 @@ import { Search, ScrollText, Plus, Pencil, Trash2 } from "lucide-react";
 import { useLogs } from "../hooks/useLogs";
 import { LABEL_ACAO, LABEL_ENTIDADE } from "../types/log";
 import type { AcaoLog, EntidadeLog } from "../types/log";
+import { diaOperacionalISO } from "../utils/diaOperacional";
 import { formatarDataHoraISO } from "../utils/formatDate";
-
-function hojeISO(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}
 
 const ICONE_ACAO: Record<AcaoLog, typeof Plus> = {
   criar: Plus,
@@ -30,7 +24,7 @@ type FiltroEntidade = "todos" | EntidadeLog;
 export default function Logs() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const data = searchParams.get("data") ?? hojeISO();
+  const data = searchParams.get("data") ?? diaOperacionalISO();
   const entidade = (searchParams.get("entidade") as FiltroEntidade) ?? "todos";
   const busca = searchParams.get("q") ?? "";
 

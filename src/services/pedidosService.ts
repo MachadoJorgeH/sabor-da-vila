@@ -1,5 +1,6 @@
 import * as signalR from "@microsoft/signalr";
-import { api, API_BASE_URL } from "../api/client";
+import { api, API_BASE_URL, getToken } from "../api/client";
+import { inicioDoDiaOperacional } from "../utils/diaOperacional";
 import type { Pedido, ItemPedido, OrigemPedido, StatusPedido } from "../types/pedido";
 
 interface OrderItemApi {
@@ -26,6 +27,13 @@ const STATUS_DA_API: Record<string, StatusPedido> = {
   preparing: "em_preparo",
   ready: "pronto",
   delivered: "entregue",
+};
+
+const STATUS_PARA_API: Record<StatusPedido, string> = {
+  recebido: "received",
+  em_preparo: "preparing",
+  pronto: "ready",
+  entregue: "delivered",
 };
 
 const ORIGEM_DA_API: Record<string, OrigemPedido> = {
@@ -56,11 +64,8 @@ function paraPedido(order: OrderApi): Pedido {
 }
 
 export async function listarPedidos(): Promise<Pedido[]> {
-  const inicioDoDia = new Date();
-  inicioDoDia.setHours(0, 0, 0, 0);
-  const dados = await api.get<OrderApi[]>(
-    `/api/orders?since=${inicioDoDia.toISOString()}`,
-  );
+  const desde = inicioDoDiaOperacional().toISOString();
+  const dados = await api.get<OrderApi[]>(`/api/orders?since=${encodeURIComponent(desde)}`);
   return dados.map(paraPedido);
 }
 
@@ -69,20 +74,27 @@ export async function criarPedido(
   origem: OrigemPedido,
   observacao: string | undefined,
   itens: ItemPedido[],
+  chaveIdempotencia: string,
 ) {
-  await api.post("/api/orders", {
-    tableLabel: mesa,
-    origin: ORIGEM_PARA_API[origem],
-    note: observacao ?? null,
-    items: itens.map((item) => ({
-      menuItemId: item.cardapioId,
-      quantity: item.quantidade,
-    })),
-  });
+  await api.post(
+    "/api/orders",
+    {
+      tableLabel: mesa,
+      origin: ORIGEM_PARA_API[origem],
+      note: observacao ?? null,
+      items: itens.map((item) => ({
+        menuItemId: item.cardapioId,
+        quantity: item.quantidade,
+      })),
+    },
+    { "Idempotency-Key": chaveIdempotencia },
+  );
 }
 
-export async function avancarStatusPedido(id: string) {
-  await api.post(`/api/orders/${id}/advance`);
+export async function avancarStatusPedido(id: string, statusAtual: StatusPedido) {
+  await api.post(`/api/orders/${id}/advance`, {
+    expectedStatus: STATUS_PARA_API[statusAtual],
+  });
 }
 
 export async function removerPedido(id: string) {
@@ -91,7 +103,7 @@ export async function removerPedido(id: string) {
 
 export function conectarPedidos(aoMudar: () => void): signalR.HubConnection {
   const conexao = new signalR.HubConnectionBuilder()
-    .withUrl(`${API_BASE_URL}/hubs/orders`)
+    .withUrl(`${API_BASE_URL}/hubs/orders`, { accessTokenFactory: () => getToken() ?? "" })
     .withAutomaticReconnect()
     .build();
 

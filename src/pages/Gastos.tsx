@@ -1,3 +1,4 @@
+import { useEhAdmin } from "../context/useAuth";
 import { useState } from "react";
 import { Plus, Pencil, Trash2, Receipt } from "lucide-react";
 import { useGastos } from "../hooks/useGastos";
@@ -9,6 +10,7 @@ import GastoForm from "../components/GastoForm";
 
 export default function Gastos() {
   const { gastos, salvando, adicionar, atualizar, remover } = useGastos();
+  const ehAdmin = useEhAdmin();
   const [gastoEditando, setGastoEditando] = useState<Gasto | null>(null);
   const [gastoExcluindo, setGastoExcluindo] = useState<Gasto | null>(null);
 
@@ -88,6 +90,7 @@ export default function Gastos() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="font-mono text-sm text-paprika/90">{formatarMoeda(gasto.valor)}</span>
+                  {ehAdmin && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setGastoEditando(gasto)}
@@ -104,6 +107,7 @@ export default function Gastos() {
                       <Trash2 size={16} />
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
               {idx < gastos.length - 1 && (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { buscarSerieDiaria, buscarPorCanal } from "../services/financeService";
+import { inicioDoDia, inicioDoDiaOperacional } from "../utils/diaOperacional";
 import type { DiaFinanceiro } from "../services/financeService";
 import type { OrigemPedido } from "../types/pedido";
 
@@ -16,7 +17,7 @@ function somar(serie: DiaFinanceiro[]) {
 
 export function useFinanceiro() {
   const [mesSelecionado, setMesSelecionado] = useState<Date>(() =>
-    primeiroDiaDoMes(new Date()),
+    primeiroDiaDoMes(inicioDoDiaOperacional()),
   );
   const [serie, setSerie] = useState<DiaFinanceiro[]>([]);
   const [serieRecente, setSerieRecente] = useState<DiaFinanceiro[]>([]);
@@ -30,15 +31,14 @@ export function useFinanceiro() {
     const mes = mesSelecionado.getMonth();
     const inicio = new Date(ano, mes, 1);
     const ultimoDia = new Date(ano, mes + 1, 0);
-    const proximoMes = new Date(ano, mes + 1, 1);
 
-    const hoje = new Date();
+    const hoje = inicioDoDiaOperacional();
     const seteDiasAtras = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6);
 
     try {
       const [dias, canais, recentes] = await Promise.all([
         buscarSerieDiaria(inicio, ultimoDia),
-        buscarPorCanal(inicio, proximoMes),
+        buscarPorCanal(inicioDoDia(ano, mes, 1), inicioDoDia(ano, mes + 1, 1)),
         buscarSerieDiaria(seteDiasAtras, hoje),
       ]);
       setSerie(dias);
@@ -62,7 +62,7 @@ export function useFinanceiro() {
   }
 
   const ehMesAtual = useMemo(
-    () => mesSelecionado.getTime() === primeiroDiaDoMes(new Date()).getTime(),
+    () => mesSelecionado.getTime() === primeiroDiaDoMes(inicioDoDiaOperacional()).getTime(),
     [mesSelecionado],
   );
 

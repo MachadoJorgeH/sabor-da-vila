@@ -21,10 +21,11 @@ function formatarTempo(ms: number): string {
   return `${String(min).padStart(2, "0")}:${String(seg).padStart(2, "0")}`;
 }
 
-function Ticket({ pedido, agora, acao, onAvancar }: {
+function Ticket({ pedido, agora, acao, ocupado, onAvancar }: {
   pedido: Pedido;
   agora: Date;
   acao: string | null;
+  ocupado: boolean;
   onAvancar: () => void;
 }) {
   const decorrido = pedido.criadoEm ? agora.getTime() - new Date(pedido.criadoEm).getTime() : 0;
@@ -72,7 +73,8 @@ function Ticket({ pedido, agora, acao, onAvancar }: {
       {acao && (
         <button
           onClick={onAvancar}
-          className="w-full bg-gold-gradient hover:opacity-90 transition-opacity text-gold-contrast font-heading font-bold text-lg py-3.5 rounded-md focus:outline-none focus-visible:ring-4 focus-visible:ring-gold"
+          disabled={ocupado}
+          className="w-full disabled:opacity-50 disabled:cursor-wait bg-gold-gradient hover:opacity-90 transition-opacity text-gold-contrast font-heading font-bold text-lg py-3.5 rounded-md focus:outline-none focus-visible:ring-4 focus-visible:ring-gold"
         >
           {acao}
         </button>
@@ -88,7 +90,7 @@ function Ticket({ pedido, agora, acao, onAvancar }: {
 }
 
 export default function Cozinha() {
-  const { pedidos, avancarStatus } = usePedidos();
+  const { pedidos, avancando, avancarStatus } = usePedidos();
   const { tema, alternar } = useTheme();
   const [agora, setAgora] = useState(() => new Date());
 
@@ -162,6 +164,7 @@ export default function Cozinha() {
                     pedido={pedido}
                     agora={agora}
                     acao={acao}
+                    ocupado={avancando.has(pedido.id ?? "")}
                     onAvancar={() => avancarStatus(pedido)}
                   />
                 ))}

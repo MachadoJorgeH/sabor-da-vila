@@ -9,13 +9,15 @@ import type { ItemCardapio } from "../types/cardapio";
 import { formatarHoraISO } from "../utils/formatDate";
 import { formatarMoeda } from "../utils/formatCurrency";
 import Modal from "../components/Modal";
+import { useEhAdmin } from "../context/useAuth";
 import SeletorItensPedido from "../components/SeletorItensPedido";
 
 const COLUNAS: StatusPedido[] = ["recebido", "em_preparo", "pronto", "entregue"];
 const MAX_ENTREGUES_VISIVEIS = 12;
 
 export default function Pedidos() {
-  const { pedidos, salvando, criar, avancarStatus, remover } = usePedidos();
+  const { pedidos, salvando, avancando, criar, avancarStatus, remover } = usePedidos();
+  const ehAdmin = useEhAdmin();
   const { itens: cardapio } = useCardapio();
 
   const [mesa, setMesa] = useState("");
@@ -123,13 +125,15 @@ export default function Pedidos() {
                     {LABEL_ORIGEM[pedido.origem ?? "salao"]}
                   </span>
                 </div>
-                <button
-                  onClick={() => setPedidoExcluindo(pedido)}
-                  aria-label={`Remover pedido de ${pedido.mesa}`}
-                  className="p-2.5 -m-2.5 rounded-full text-text-muted hover:text-paprika hover:bg-paprika/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                >
-                  <Trash2 size={14} />
-                </button>
+                {(status !== "entregue" || ehAdmin) && (
+                  <button
+                    onClick={() => setPedidoExcluindo(pedido)}
+                    aria-label={`Remover pedido de ${pedido.mesa}`}
+                    className="p-2.5 -m-2.5 rounded-full text-text-muted hover:text-paprika hover:bg-paprika/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
 
               {status === "entregue" && (
@@ -159,7 +163,8 @@ export default function Pedidos() {
               {status !== "entregue" && (
                 <button
                   onClick={() => avancarStatus(pedido)}
-                  className="w-full flex items-center justify-center gap-1.5 border border-gold text-gold hover:bg-gold-gradient hover:text-gold-contrast hover:border-transparent text-xs font-heading font-semibold mt-3 py-2.5 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  disabled={avancando.has(pedido.id ?? "")}
+                  className="w-full disabled:opacity-50 disabled:cursor-wait flex items-center justify-center gap-1.5 border border-gold text-gold hover:bg-gold-gradient hover:text-gold-contrast hover:border-transparent text-xs font-heading font-semibold mt-3 py-2.5 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   Avançar <ArrowRight size={12} />
                 </button>
