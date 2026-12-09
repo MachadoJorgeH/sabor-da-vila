@@ -79,17 +79,13 @@ export default function Layout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col bg-verde px-3.5 py-5 text-lateral-texto transition-transform duration-300 md:static md:w-[232px] md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 fundo-folhas [--opacidade-folhas:0.82] flex w-60 flex-col px-3.5 py-5 text-lateral-texto transition-transform duration-300 md:static md:w-[232px] md:translate-x-0 ${
           menuAberto ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <img
-          src={logo}
-          alt="Sabor da Vila"
-          width={112}
-          height={112}
-          className="mx-auto mb-6 h-28 w-28 object-contain"
-        />
+        <div className="-mx-3.5 -mt-5 mb-5 flex justify-center border-b border-white/10 py-5">
+          <img src={logo} alt="Sabor da Vila" width={112} height={112} className="h-28 w-28 object-contain" />
+        </div>
 
         <nav className="flex flex-col gap-0.5 overflow-y-auto" aria-label="Principal">
           {NAV_EQUIPE.map((item) => (

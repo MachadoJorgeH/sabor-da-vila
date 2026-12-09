@@ -27,7 +27,7 @@
   --color-ok: #2F7A4C;
 
   --color-lateral-texto: #C8D5CD;
-  --color-lateral-grupo: #8FA79A;
+  --color-lateral-grupo: #A9BDB2;
   --color-lateral-ativo: #FFFFFF;
   --color-lateral-ativo-texto: #1E3A2F;
   --color-lateral-cont: #8A6B1F;
@@ -93,6 +93,15 @@
   --color-grafico-vendas: #1B7F4E;
   --color-grafico-gastos: #B5841E;
   color: var(--color-tinta);
+}
+
+@utility fundo-folhas {
+  background-color: var(--color-verde);
+  background-image:
+    linear-gradient(rgb(30 58 47 / var(--opacidade-folhas, 0.72)), rgb(30 58 47 / var(--opacidade-folhas, 0.72))),
+    url("./assets/folhas.webp");
+  background-size: cover;
+  background-position: center;
 }
 
 @utility largura-estreita {
