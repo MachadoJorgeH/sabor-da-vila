@@ -1,25 +1,15 @@
 using SaborDaVila.Api.Audit;
 using SaborDaVila.Api.Common;
+using SaborDaVila.Api.Database;
 using SaborDaVila.Api.Storage;
 
 namespace SaborDaVila.Api.Menu;
 
-public class MenuService
+public class MenuService(MenuRepository repository, DbSessionFactory db, AuditService audit, PhotoStorage photos)
 {
-    private readonly MenuRepository _repository;
-    private readonly AuditService _audit;
-    private readonly PhotoStorage _photos;
+    public Task<IReadOnlyList<MenuItem>> ListAsync() => repository.ListAsync();
 
-    public MenuService(MenuRepository repository, AuditService audit, PhotoStorage photos)
-    {
-        _repository = repository;
-        _audit = audit;
-        _photos = photos;
-    }
-
-    public Task<IReadOnlyList<MenuItem>> ListAsync() => _repository.ListAsync();
-
-    public Task<MenuItem?> GetByIdAsync(Guid id) => _repository.GetByIdAsync(id);
+    public Task<MenuItem?> GetByIdAsync(Guid id) => repository.GetByIdAsync(id);
 
     public async Task<MenuItem> CreateAsync(MenuItemInput input)
     {
@@ -27,8 +17,11 @@ public class MenuService
         if (error is not null)
             throw new ValidationException(error);
 
-        var created = await _repository.CreateAsync(input);
-        await _audit.RecordAsync("create", "menu", $"adicionou '{created.Name}' ao cardápio");
+        await using var session = await db.BeginAsync();
+        var created = await repository.CreateAsync(session, input);
+        await audit.RecordAsync(session, "create", "menu",
+            $"adicionou '{created.Name}' ao cardápio ({AuditService.Money(created.PriceCents)})");
+        await session.CommitAsync();
         return created;
     }
 
@@ -38,48 +31,87 @@ public class MenuService
         if (error is not null)
             throw new ValidationException(error);
 
-        var updated = await _repository.UpdateAsync(id, input);
-        if (updated is not null)
-            await _audit.RecordAsync("update", "menu", $"atualizou '{updated.Name}' no cardápio");
+        var before = await repository.GetByIdAsync(id);
+
+        await using var session = await db.BeginAsync();
+        var updated = await repository.UpdateAsync(session, id, input);
+        if (updated is null)
+            return null;
+
+        var priceChange = before is not null && before.PriceCents != updated.PriceCents
+            ? $" (preço {AuditService.Money(before.PriceCents)} → {AuditService.Money(updated.PriceCents)})"
+            : "";
+        await audit.RecordAsync(session, "update", "menu", $"atualizou '{updated.Name}' no cardápio{priceChange}");
+        await session.CommitAsync();
         return updated;
     }
 
     public async Task<bool> RemoveAsync(Guid id)
     {
-        var removed = await _repository.DeactivateAsync(id);
-        if (removed)
-            await _audit.RecordAsync("delete", "menu", $"removeu um item do cardápio ({id})");
-        return removed;
+        await using var session = await db.BeginAsync();
+        var removed = await repository.DeactivateAsync(session, id);
+        if (removed is null)
+            return false;
+
+        await audit.RecordAsync(session, "delete", "menu", $"removeu '{removed.Name}' do cardápio");
+        await session.CommitAsync();
+        return true;
     }
 
     public async Task<MenuItem?> SetPhotoAsync(Guid id, IFormFile file)
     {
-        var error = _photos.Validate(file);
+        var error = photos.Validate(file);
         if (error is not null)
             throw new ValidationException(error);
 
-        var item = await _repository.GetByIdAsync(id);
-        if (item is null)
+        var item = await repository.GetByIdAsync(id);
+        if (item is not { Active: true })
             return null;
 
-        var url = await _photos.SaveAsync(file);
-        var updated = await _repository.UpdatePhotoAsync(id, url);
-        _photos.Delete(item.PhotoUrl);
-        await _audit.RecordAsync("update", "menu", $"trocou a foto de '{item.Name}'");
+        var url = await photos.SaveAsync(file);
+        MenuItem? updated;
+        try
+        {
+            await using var session = await db.BeginAsync();
+            updated = await repository.UpdatePhotoAsync(session, id, url);
+            if (updated is not null)
+            {
+                await audit.RecordAsync(session, "update", "menu", $"trocou a foto de '{item.Name}'");
+                await session.CommitAsync();
+            }
+        }
+        catch
+        {
+            photos.Delete(url);
+            throw;
+        }
+
+        if (updated is null)
+        {
+            photos.Delete(url);
+            return null;
+        }
+
+        photos.Delete(item.PhotoUrl);
         return updated;
     }
 
     public async Task<MenuItem?> RemovePhotoAsync(Guid id)
     {
-        var item = await _repository.GetByIdAsync(id);
-        if (item is null)
+        var item = await repository.GetByIdAsync(id);
+        if (item is not { Active: true })
             return null;
         if (item.PhotoUrl is null)
             return item;
 
-        var updated = await _repository.UpdatePhotoAsync(id, null);
-        _photos.Delete(item.PhotoUrl);
-        await _audit.RecordAsync("update", "menu", $"removeu a foto de '{item.Name}'");
+        await using var session = await db.BeginAsync();
+        var updated = await repository.UpdatePhotoAsync(session, id, null);
+        if (updated is null)
+            return null;
+
+        await audit.RecordAsync(session, "update", "menu", $"removeu a foto de '{item.Name}'");
+        await session.CommitAsync();
+        photos.Delete(item.PhotoUrl);
         return updated;
     }
 }

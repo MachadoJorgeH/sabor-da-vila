@@ -1,3 +1,4 @@
+import { useEhAdmin } from "../context/useAuth";
 import { useState } from "react";
 import { Plus, Trash2, Package, Boxes } from "lucide-react";
 import { useEstoque } from "../hooks/useEstoque";
@@ -14,6 +15,7 @@ function normalizar(texto: string): string {
 
 export default function Estoque() {
   const { itens, salvando, adicionar, remover } = useEstoque();
+  const ehAdmin = useEhAdmin();
 
   const [nome, setNome] = useState("");
   const [quantidade, setQuantidade] = useState("");
@@ -191,13 +193,15 @@ export default function Estoque() {
                     {formatarMoeda(item.custo)}
                   </p>
                 </div>
-                <button
-                  onClick={() => setItemExcluindo(item)}
-                  aria-label={`Remover ${item.nome}`}
-                  className="shrink-0 p-3 -m-3 rounded-full text-text-muted hover:text-paprika hover:bg-paprika/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                >
-                  <Trash2 size={17} />
-                </button>
+                {ehAdmin && (
+                  <button
+                    onClick={() => setItemExcluindo(item)}
+                    aria-label={`Remover ${item.nome}`}
+                    className="shrink-0 p-3 -m-3 rounded-full text-text-muted hover:text-paprika hover:bg-paprika/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
               </div>
               {idx < itensFiltrados.length - 1 && (
                 <div className="border-t border-dashed border-gold/25 mx-4 md:mx-6" />

@@ -38,6 +38,15 @@ public record SaleInput(
             return "total cannot be negative";
         if (Items is null || Items.Count == 0)
             return "sale must have at least one item";
+        foreach (var item in Items)
+        {
+            if (string.IsNullOrWhiteSpace(item.Name))
+                return "item name is required";
+            if (item.Quantity <= 0)
+                return "item quantity must be positive";
+            if (item.UnitPriceCents < 0)
+                return "item price cannot be negative";
+        }
         return null;
     }
 }

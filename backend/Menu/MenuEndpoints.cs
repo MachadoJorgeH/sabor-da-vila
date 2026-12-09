@@ -23,7 +23,7 @@ public static class MenuEndpoints
         {
             var created = await service.CreateAsync(input);
             return Results.Created($"/api/menu/{created.Id}", created);
-        });
+        }).RequireAuthorization("Admin");
 
         group.MapPut("/{id:guid}", async (Guid id, MenuItemInput input, MenuService service) =>
         {
@@ -31,7 +31,7 @@ public static class MenuEndpoints
             if (updated is null)
                 throw new NotFoundException("menu item not found");
             return Results.Ok(updated);
-        });
+        }).RequireAuthorization("Admin");
 
         group.MapDelete("/{id:guid}", async (Guid id, MenuService service) =>
         {
@@ -39,7 +39,7 @@ public static class MenuEndpoints
             if (!removed)
                 throw new NotFoundException("menu item not found");
             return Results.NoContent();
-        });
+        }).RequireAuthorization("Admin");
 
         group.MapPost("/{id:guid}/photo", async (Guid id, IFormFile file, MenuService service) =>
         {
@@ -47,7 +47,7 @@ public static class MenuEndpoints
             if (updated is null)
                 throw new NotFoundException("menu item not found");
             return Results.Ok(updated);
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().RequireAuthorization("Admin");
 
         group.MapDelete("/{id:guid}/photo", async (Guid id, MenuService service) =>
         {
@@ -55,6 +55,6 @@ public static class MenuEndpoints
             if (updated is null)
                 throw new NotFoundException("menu item not found");
             return Results.Ok(updated);
-        });
+        }).RequireAuthorization("Admin");
     }
 }

@@ -1,84 +1,60 @@
 using Dapper;
 using Npgsql;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Inventory;
 
-public class InventoryRepository
+public class InventoryRepository(NpgsqlDataSource dataSource)
 {
-    private readonly NpgsqlDataSource _dataSource;
-
-    public InventoryRepository(NpgsqlDataSource dataSource)
-    {
-        _dataSource = dataSource;
-    }
+    private const string Columns = """
+        id AS "Id", name AS "Name", quantity AS "Quantity", unit AS "Unit",
+        cost_cents AS "CostCents", created_at AS "CreatedAt"
+        """;
 
     public async Task<IReadOnlyList<InventoryItem>> ListAsync()
     {
-        const string sql = """
-            SELECT id AS "Id", name AS "Name", quantity AS "Quantity", unit AS "Unit",
-                   cost_cents AS "CostCents", created_at AS "CreatedAt"
-            FROM inventory_items
-            ORDER BY created_at DESC
-            """;
+        const string sql = $"SELECT {Columns} FROM inventory_items ORDER BY created_at DESC";
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        var items = await conn.QueryAsync<InventoryItem>(sql);
-        return items.ToList();
+        await using var conn = await dataSource.OpenConnectionAsync();
+        return (await conn.QueryAsync<InventoryItem>(sql)).ToList();
     }
 
     public async Task<InventoryItem?> GetByIdAsync(Guid id)
     {
-        const string sql = """
-            SELECT id AS "Id", name AS "Name", quantity AS "Quantity", unit AS "Unit",
-                   cost_cents AS "CostCents", created_at AS "CreatedAt"
-            FROM inventory_items
-            WHERE id = @Id
-            """;
+        const string sql = $"SELECT {Columns} FROM inventory_items WHERE id = @Id";
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await dataSource.OpenConnectionAsync();
         return await conn.QuerySingleOrDefaultAsync<InventoryItem>(sql, new { Id = id });
     }
 
-    public async Task<InventoryItem> CreateAsync(InventoryItemInput input)
+    public Task<InventoryItem> CreateAsync(DbSession session, InventoryItemInput input)
     {
-        const string sql = """
+        const string sql = $"""
             INSERT INTO inventory_items (name, quantity, unit, cost_cents)
             VALUES (@Name, @Quantity, @Unit, @CostCents)
-            RETURNING id AS "Id", name AS "Name", quantity AS "Quantity", unit AS "Unit",
-                      cost_cents AS "CostCents", created_at AS "CreatedAt"
+            RETURNING {Columns}
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        return await conn.QuerySingleAsync<InventoryItem>(sql, input);
+        return session.Connection.QuerySingleAsync<InventoryItem>(sql, input, session.Transaction);
     }
 
-    public async Task<InventoryItem?> UpdateAsync(Guid id, InventoryItemInput input)
+    public Task<InventoryItem?> UpdateAsync(DbSession session, Guid id, InventoryItemInput input)
     {
-        const string sql = """
+        const string sql = $"""
             UPDATE inventory_items
             SET name = @Name, quantity = @Quantity, unit = @Unit, cost_cents = @CostCents
             WHERE id = @Id
-            RETURNING id AS "Id", name AS "Name", quantity AS "Quantity", unit AS "Unit",
-                      cost_cents AS "CostCents", created_at AS "CreatedAt"
+            RETURNING {Columns}
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        return await conn.QuerySingleOrDefaultAsync<InventoryItem>(sql, new
-        {
-            Id = id,
-            input.Name,
-            input.Quantity,
-            input.Unit,
-            input.CostCents
-        });
+        return session.Connection.QuerySingleOrDefaultAsync<InventoryItem>(
+            sql, new { Id = id, input.Name, input.Quantity, input.Unit, input.CostCents }, session.Transaction);
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public Task<InventoryItem?> DeleteAsync(DbSession session, Guid id)
     {
-        const string sql = "DELETE FROM inventory_items WHERE id = @Id";
+        const string sql = $"DELETE FROM inventory_items WHERE id = @Id RETURNING {Columns}";
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        var affected = await conn.ExecuteAsync(sql, new { Id = id });
-        return affected > 0;
+        return session.Connection.QuerySingleOrDefaultAsync<InventoryItem>(sql, new { Id = id }, session.Transaction);
     }
 }

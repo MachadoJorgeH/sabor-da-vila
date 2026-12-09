@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { api, setToken, clearToken, getToken } from "../api/client";
+import { api, setToken, clearToken, getToken, EVENTO_SESSAO_EXPIRADA } from "../api/client";
 import { AuthContext } from "./AuthContextObject";
 import type { AuthUser } from "./AuthContextObject";
 
@@ -30,6 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     restaurarSessao();
+  }, []);
+
+  useEffect(() => {
+    const encerrar = () => setUsuario(null);
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, encerrar);
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, encerrar);
   }, []);
 
   async function entrar(email: string, senha: string) {

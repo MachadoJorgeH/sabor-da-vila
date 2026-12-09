@@ -39,6 +39,6 @@ public static class InventoryEndpoints
             if (!deleted)
                 throw new NotFoundException("inventory item not found");
             return Results.NoContent();
-        });
+        }).RequireAuthorization("Admin");
     }
 }

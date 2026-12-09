@@ -28,3 +28,10 @@ dist-ssr
 .claude/scheduled_tasks.lock
 
 scripts/serviceAccountKey.json
+# .NET build output
+**/bin/
+**/obj/
+TestResults/
+
+# Local database backups
+backups/

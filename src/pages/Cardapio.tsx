@@ -4,10 +4,12 @@ import { useCardapio } from "../hooks/useCardapio";
 import type { ItemCardapio, FotoAcao } from "../types/cardapio";
 import { formatarMoeda } from "../utils/formatCurrency";
 import Modal from "../components/Modal";
+import { useEhAdmin } from "../context/useAuth";
 import ItemCardapioForm from "../components/ItemCardapioForm";
 
 export default function Cardapio() {
   const { itens, salvando, adicionar, atualizar, remover } = useCardapio();
+  const ehAdmin = useEhAdmin();
   const [itemEditando, setItemEditando] = useState<ItemCardapio | null>(null);
   const [itemExcluindo, setItemExcluindo] = useState<ItemCardapio | null>(null);
 
@@ -48,18 +50,20 @@ export default function Cardapio() {
         </div>
       </div>
 
-      <div className="bg-card-soft rounded-lg shadow-sm p-4 md:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-gold-gradient flex items-center justify-center shrink-0">
-            <Plus size={16} className="text-gold-contrast" strokeWidth={2.25} />
+      {ehAdmin && (
+        <div className="bg-card-soft rounded-lg shadow-sm p-4 md:p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-gold-gradient flex items-center justify-center shrink-0">
+              <Plus size={16} className="text-gold-contrast" strokeWidth={2.25} />
+            </div>
+            <span className="font-mono text-[11px] tracking-[0.2em] uppercase text-text-muted">
+              Novo item
+            </span>
           </div>
-          <span className="font-mono text-[11px] tracking-[0.2em] uppercase text-text-muted">
-            Novo item
-          </span>
-        </div>
 
-        <ItemCardapioForm salvando={salvando} onSubmit={adicionar} />
-      </div>
+          <ItemCardapioForm salvando={salvando} onSubmit={adicionar} />
+        </div>
+      )}
 
       <div className="bg-surface border border-border border-t-2 border-t-gold rounded-sm">
         <div className="flex items-center gap-2 px-4 md:px-6 py-4">
@@ -91,6 +95,7 @@ export default function Cardapio() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="font-mono text-sm text-text">{formatarMoeda(item.preco)}</span>
+                  {ehAdmin && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setItemEditando(item)}
@@ -107,6 +112,7 @@ export default function Cardapio() {
                       <Trash2 size={16} />
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
               {idx < itens.length - 1 && (

@@ -1,58 +1,53 @@
 using Dapper;
 using Npgsql;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Auth;
 
-public class UserRepository
+public class UserRepository(NpgsqlDataSource dataSource)
 {
-    private readonly NpgsqlDataSource _dataSource;
-
-    public UserRepository(NpgsqlDataSource dataSource)
-    {
-        _dataSource = dataSource;
-    }
+    private const string Columns = """
+        id AS "Id", email AS "Email", password_hash AS "PasswordHash",
+        name AS "Name", role AS "Role", created_at AS "CreatedAt"
+        """;
 
     public async Task<User?> GetByEmailAsync(string email)
     {
-        const string sql = """
-            SELECT id AS "Id", email AS "Email", password_hash AS "PasswordHash",
-                   name AS "Name", role AS "Role", created_at AS "CreatedAt"
-            FROM users
-            WHERE email = @Email
-            """;
+        const string sql = $"SELECT {Columns} FROM users WHERE lower(email) = @Email";
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await dataSource.OpenConnectionAsync();
         return await conn.QuerySingleOrDefaultAsync<User>(sql, new { Email = email });
+    }
+
+    public async Task<User?> GetByIdAsync(Guid id)
+    {
+        const string sql = $"SELECT {Columns} FROM users WHERE id = @Id";
+
+        await using var conn = await dataSource.OpenConnectionAsync();
+        return await conn.QuerySingleOrDefaultAsync<User>(sql, new { Id = id });
     }
 
     public async Task<IReadOnlyList<User>> ListAsync()
     {
-        const string sql = """
-            SELECT id AS "Id", email AS "Email", password_hash AS "PasswordHash",
-                   name AS "Name", role AS "Role", created_at AS "CreatedAt"
-            FROM users
-            ORDER BY created_at
-            """;
+        const string sql = $"SELECT {Columns} FROM users ORDER BY created_at";
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        var users = await conn.QueryAsync<User>(sql);
-        return users.ToList();
+        await using var conn = await dataSource.OpenConnectionAsync();
+        return (await conn.QueryAsync<User>(sql)).ToList();
     }
 
-    public async Task<User> CreateAsync(string email, string passwordHash, string name, string role)
+    public async Task<User> CreateAsync(DbSession session, string email, string passwordHash, string name, string role)
     {
-        const string sql = """
+        const string sql = $"""
             INSERT INTO users (email, password_hash, name, role)
             VALUES (@Email, @PasswordHash, @Name, @Role)
-            RETURNING id AS "Id", email AS "Email", password_hash AS "PasswordHash",
-                      name AS "Name", role AS "Role", created_at AS "CreatedAt"
+            RETURNING {Columns}
             """;
 
         try
         {
-            await using var conn = await _dataSource.OpenConnectionAsync();
-            return await conn.QuerySingleAsync<User>(sql,
-                new { Email = email, PasswordHash = passwordHash, Name = name, Role = role });
+            return await session.Connection.QuerySingleAsync<User>(sql,
+                new { Email = email, PasswordHash = passwordHash, Name = name, Role = role },
+                session.Transaction);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -60,28 +55,37 @@ public class UserRepository
         }
     }
 
-    public async Task<User?> UpdateAsync(Guid id, string name, string role, string? passwordHash)
+    public async Task<int> LockAdminsAsync(DbSession session)
     {
-        const string sql = """
+        const string sql = "SELECT id FROM users WHERE role = 'admin' FOR UPDATE";
+        var admins = await session.Connection.QueryAsync<Guid>(sql, transaction: session.Transaction);
+        return admins.Count();
+    }
+
+    public Task<User?> GetForUpdateAsync(DbSession session, Guid id)
+    {
+        const string sql = $"SELECT {Columns} FROM users WHERE id = @Id FOR UPDATE";
+        return session.Connection.QuerySingleOrDefaultAsync<User>(sql, new { Id = id }, session.Transaction);
+    }
+
+    public Task<User?> UpdateAsync(DbSession session, Guid id, string name, string role, string? passwordHash)
+    {
+        const string sql = $"""
             UPDATE users
             SET name = @Name, role = @Role,
                 password_hash = COALESCE(@PasswordHash, password_hash)
             WHERE id = @Id
-            RETURNING id AS "Id", email AS "Email", password_hash AS "PasswordHash",
-                      name AS "Name", role AS "Role", created_at AS "CreatedAt"
+            RETURNING {Columns}
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        return await conn.QuerySingleOrDefaultAsync<User>(sql,
-            new { Id = id, Name = name, Role = role, PasswordHash = passwordHash });
+        return session.Connection.QuerySingleOrDefaultAsync<User>(sql,
+            new { Id = id, Name = name, Role = role, PasswordHash = passwordHash },
+            session.Transaction);
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public Task DeleteAsync(DbSession session, Guid id)
     {
         const string sql = "DELETE FROM users WHERE id = @Id";
-
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        var affected = await conn.ExecuteAsync(sql, new { Id = id });
-        return affected > 0;
+        return session.Connection.ExecuteAsync(sql, new { Id = id }, session.Transaction);
     }
 }

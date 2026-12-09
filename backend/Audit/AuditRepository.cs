@@ -1,33 +1,26 @@
 using Dapper;
 using Npgsql;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Audit;
 
-public class AuditRepository
+public class AuditRepository(NpgsqlDataSource dataSource)
 {
-    private readonly NpgsqlDataSource _dataSource;
-
-    public AuditRepository(NpgsqlDataSource dataSource)
-    {
-        _dataSource = dataSource;
-    }
-
-    public async Task RecordAsync(string action, string entity, string description, Guid? userId, string userEmail)
+    public Task RecordAsync(DbSession session, string action, string entity, string description, Guid? userId, string userEmail)
     {
         const string sql = """
             INSERT INTO audit_log (action, entity, description, user_id, user_email)
             VALUES (@Action, @Entity, @Description, @UserId, @UserEmail)
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        await conn.ExecuteAsync(sql, new
+        return session.Connection.ExecuteAsync(sql, new
         {
             Action = action,
             Entity = entity,
             Description = description,
             UserId = userId,
             UserEmail = userEmail
-        });
+        }, session.Transaction);
     }
 
     public async Task<IReadOnlyList<AuditLogEntry>> ListAsync(DateTime from, DateTime to, int limit)
@@ -41,7 +34,7 @@ public class AuditRepository
             LIMIT @Limit
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await dataSource.OpenConnectionAsync();
         var items = await conn.QueryAsync<AuditLogEntry>(sql, new { From = from, To = to, Limit = limit });
         return items.ToList();
     }

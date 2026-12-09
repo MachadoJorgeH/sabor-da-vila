@@ -26,7 +26,7 @@ const navItems: { to: string; label: string; icon: typeof Package; adminOnly?: b
   { to: "/pedidos", label: "Pedidos", icon: ClipboardList },
   { to: "/financeiro", label: "Financeiro", icon: TrendingUp, adminOnly: true },
   { to: "/historico", label: "Histórico", icon: History },
-  { to: "/logs", label: "Logs", icon: ScrollText },
+  { to: "/logs", label: "Logs", icon: ScrollText, adminOnly: true },
   { to: "/usuarios", label: "Usuários", icon: Users, adminOnly: true },
 ];
 

@@ -11,7 +11,7 @@ public static class AuthEndpoints
         {
             var result = await service.LoginAsync(input);
             return Results.Ok(result);
-        });
+        }).RequireRateLimiting("login");
 
         group.MapGet("/me", (ClaimsPrincipal user) =>
         {

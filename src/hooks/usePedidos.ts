@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
 import {
   listarPedidos,
   criarPedido,
@@ -11,6 +12,8 @@ import type { Pedido, ItemPedido, OrigemPedido } from "../types/pedido";
 export function usePedidos() {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [salvando, setSalvando] = useState(false);
+  const [avancando, setAvancando] = useState<ReadonlySet<string>>(new Set());
+  const chaveDoEnvio = useRef<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -34,9 +37,11 @@ export function usePedidos() {
     origem: OrigemPedido = "salao",
     observacao?: string,
   ) {
+    chaveDoEnvio.current ??= crypto.randomUUID();
     setSalvando(true);
     try {
-      await criarPedido(mesa, origem, observacao?.trim() || undefined, itens);
+      await criarPedido(mesa, origem, observacao?.trim() || undefined, itens, chaveDoEnvio.current);
+      chaveDoEnvio.current = null;
       await carregar();
     } finally {
       setSalvando(false);
@@ -44,9 +49,22 @@ export function usePedidos() {
   }
 
   async function avancarStatus(pedido: Pedido) {
-    if (!pedido.id) return;
-    await avancarStatusPedido(pedido.id);
-    await carregar();
+    const id = pedido.id;
+    if (!id || avancando.has(id)) return;
+
+    setAvancando((atual) => new Set(atual).add(id));
+    try {
+      await avancarStatusPedido(id, pedido.status);
+    } catch (erro) {
+      if (!(erro instanceof ApiError && erro.status === 409)) throw erro;
+    } finally {
+      setAvancando((atual) => {
+        const proximo = new Set(atual);
+        proximo.delete(id);
+        return proximo;
+      });
+      await carregar();
+    }
   }
 
   async function remover(pedido: Pedido) {
@@ -60,5 +78,5 @@ export function usePedidos() {
     }
   }
 
-  return { pedidos, salvando, avancarStatus, criar, remover };
+  return { pedidos, salvando, avancando, avancarStatus, criar, remover };
 }

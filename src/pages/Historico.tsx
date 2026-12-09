@@ -4,22 +4,16 @@ import { Search, Store, Bike, Archive } from "lucide-react";
 import { useHistorico } from "../hooks/useHistorico";
 import { LABEL_ORIGEM } from "../types/pedido";
 import type { OrigemPedido } from "../types/pedido";
+import { diaOperacionalISO } from "../utils/diaOperacional";
 import { formatarDataHoraISO } from "../utils/formatDate";
 import { formatarMoeda } from "../utils/formatCurrency";
-
-function hojeISO(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}
 
 type FiltroOrigem = "todos" | OrigemPedido;
 
 export default function Historico() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const data = searchParams.get("data") ?? hojeISO();
+  const data = searchParams.get("data") ?? diaOperacionalISO();
   const origem = (searchParams.get("origem") as FiltroOrigem) ?? "todos";
   const busca = searchParams.get("q") ?? "";
 

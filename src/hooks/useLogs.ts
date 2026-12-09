@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listarLogs } from "../services/logsService";
+import { inicioDoDia } from "../utils/diaOperacional";
 import type { LogAuditoria } from "../types/log";
 
 export function useLogs(data: string) {
@@ -8,8 +9,8 @@ export function useLogs(data: string) {
 
   const carregar = useCallback(async () => {
     const [ano, mes, dia] = data.split("-").map(Number);
-    const inicio = new Date(ano, mes - 1, dia);
-    const fim = new Date(ano, mes - 1, dia + 1);
+    const inicio = inicioDoDia(ano, mes - 1, dia);
+    const fim = inicioDoDia(ano, mes - 1, dia + 1);
     setCarregando(true);
     try {
       setLogs(await listarLogs(inicio, fim));

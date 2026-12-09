@@ -16,8 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="SaborDaVila.Api.Tests/**/*.cs" />
-    <Content Remove="SaborDaVila.Api.Tests/**" />
+    <None Update="migrations\*.sql" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

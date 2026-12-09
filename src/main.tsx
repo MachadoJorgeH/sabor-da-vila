@@ -44,7 +44,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/financeiro" element={<RotaAdmin><Financeiro /></RotaAdmin>} />
             <Route path="/historico" element={<Historico />} />
-            <Route path="/logs" element={<Logs />} />
+            <Route path="/logs" element={<RotaAdmin><Logs /></RotaAdmin>} />
             <Route path="/usuarios" element={<RotaAdmin><Usuarios /></RotaAdmin>} />
           </Route>
         </Routes>
