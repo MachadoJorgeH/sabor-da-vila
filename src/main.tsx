@@ -15,6 +15,10 @@ import Historico from './pages/Historico.tsx'
 import Logs from './pages/Logs.tsx'
 import Usuarios from './pages/Usuarios.tsx'
 import Cozinha from './pages/Cozinha.tsx'
+import Gastos from './pages/Gastos.tsx'
+import { temaSalvo } from './hooks/useTheme.ts'
+
+document.documentElement.classList.toggle('dark', temaSalvo() === 'dark')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -42,6 +46,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/cardapio" element={<Cardapio />} />
             <Route path="/estoque" element={<Estoque />} />
             <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/gastos" element={<Gastos />} />
             <Route path="/financeiro" element={<RotaAdmin><Financeiro /></RotaAdmin>} />
             <Route path="/historico" element={<Historico />} />
             <Route path="/logs" element={<RotaAdmin><Logs /></RotaAdmin>} />

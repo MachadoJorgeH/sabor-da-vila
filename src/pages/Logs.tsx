@@ -1,195 +1,135 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search, ScrollText, Plus, Pencil, Trash2 } from "lucide-react";
 import { useLogs } from "../hooks/useLogs";
-import { LABEL_ACAO, LABEL_ENTIDADE } from "../types/log";
+import { LABEL_ENTIDADE } from "../types/log";
 import type { AcaoLog, EntidadeLog } from "../types/log";
 import { diaOperacionalISO } from "../utils/diaOperacional";
-import { formatarDataHoraISO } from "../utils/formatDate";
-
-const ICONE_ACAO: Record<AcaoLog, typeof Plus> = {
-  criar: Plus,
-  atualizar: Pencil,
-  remover: Trash2,
-};
+import { formatarDiaPorExtenso, formatarHoraISO } from "../utils/formatDate";
+import { normalizar } from "../utils/texto";
+import TopoPagina from "../components/ui/TopoPagina";
+import Botao from "../components/ui/Botao";
+import Campo from "../components/ui/Campo";
+import { classeCampo } from "../components/ui/estilos";
 
 const COR_ACAO: Record<AcaoLog, string> = {
-  criar: "text-olive",
-  atualizar: "text-gold",
-  remover: "text-paprika",
+  criar: "text-ok",
+  atualizar: "text-ouro-forte",
+  remover: "text-tomate",
 };
 
-type FiltroEntidade = "todos" | EntidadeLog;
+const ENTIDADES = Object.keys(LABEL_ENTIDADE) as EntidadeLog[];
+
+function Descricao({ texto, acao }: { texto: string; acao: AcaoLog }) {
+  const espaco = texto.indexOf(" ");
+  const verbo = espaco === -1 ? texto : texto.slice(0, espaco);
+  const resto = espaco === -1 ? "" : texto.slice(espaco);
+
+  return (
+    <p>
+      <em className={`not-italic font-bold ${COR_ACAO[acao]}`}>
+        {verbo.charAt(0).toUpperCase()}
+        {verbo.slice(1)}
+      </em>
+      {resto}
+    </p>
+  );
+}
+
+function dataLocal(iso: string): Date {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return new Date(ano, mes - 1, dia);
+}
 
 export default function Logs() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const data = searchParams.get("data") ?? diaOperacionalISO();
-  const entidade = (searchParams.get("entidade") as FiltroEntidade) ?? "todos";
+  const entidadeParam = searchParams.get("entidade") as EntidadeLog | null;
+  const entidade = entidadeParam && ENTIDADES.includes(entidadeParam) ? entidadeParam : "todos";
   const busca = searchParams.get("q") ?? "";
 
   const { logs, carregando } = useLogs(data);
 
   function atualizarFiltro(chave: string, valor: string) {
     const proximos = new URLSearchParams(searchParams);
-    if (valor) {
-      proximos.set(chave, valor);
-    } else {
-      proximos.delete(chave);
-    }
+    if (valor && valor !== "todos") proximos.set(chave, valor);
+    else proximos.delete(chave);
     setSearchParams(proximos);
   }
 
-  function limparFiltros() {
-    setSearchParams({});
-  }
-
-  const logsFiltrados = useMemo(() => {
-    const buscaNormalizada = busca.trim().toLowerCase();
-
+  const filtrados = useMemo(() => {
+    const termo = normalizar(busca.trim());
     return logs.filter((log) => {
       if (entidade !== "todos" && log.entidade !== entidade) return false;
-
-      if (buscaNormalizada) {
-        const bateDescricao = log.descricao.toLowerCase().includes(buscaNormalizada);
-        const bateUsuario = log.usuarioEmail.toLowerCase().includes(buscaNormalizada);
-        if (!bateDescricao && !bateUsuario) return false;
-      }
-
-      return true;
+      if (!termo) return true;
+      return normalizar(log.descricao).includes(termo) || normalizar(log.usuarioEmail).includes(termo);
     });
   }, [logs, entidade, busca]);
 
   return (
-    <div className="space-y-5 md:space-y-8">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <span className="font-mono text-[11px] tracking-[0.25em] uppercase text-text-muted">
-            Auditoria
-          </span>
-          <h1 className="font-heading font-semibold text-text text-xl md:text-2xl leading-tight">
-            Logs
-          </h1>
-        </div>
-        <div className="text-right shrink-0">
-          <span className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted">
-            {logsFiltrados.length === 1 ? "registro" : "registros"}
-          </span>
-          <span className="font-mono text-base md:text-lg font-semibold text-gold">
-            {logsFiltrados.length}
-          </span>
-        </div>
-      </div>
+    <div>
+      <TopoPagina
+        titulo="Logs"
+        subtitulo="Tudo o que foi criado, alterado ou excluído. Ninguém consegue editar este registro."
+      />
 
-      <div className="bg-card-soft rounded-lg shadow-sm p-4 md:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
-          <div>
-            <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-              Data
-            </label>
-            <input
-              type="date"
-              value={data}
-              onChange={(e) => atualizarFiltro("data", e.target.value)}
-              className="w-full sm:w-44 border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
-            />
-          </div>
-
-          <div className="sm:w-52">
-            <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-              Área
-            </label>
-            <select
-              value={entidade}
-              onChange={(e) => atualizarFiltro("entidade", e.target.value)}
-              className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
-            >
-              <option value="todos">Todas</option>
-              <option value="pedido">Pedido</option>
-              <option value="cardapio">Cardápio</option>
-              <option value="estoque">Estoque</option>
-              <option value="gasto">Gasto</option>
-            </select>
-          </div>
-
-          <div className="flex-1 sm:min-w-48">
-            <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-              Buscar
-            </label>
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-              <input
-                value={busca}
-                onChange={(e) => atualizarFiltro("q", e.target.value)}
-                placeholder="Descrição ou usuário…"
-                className="w-full border border-border rounded-md pl-9 pr-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={limparFiltros}
-            className="text-sm font-heading text-text-muted hover:text-text py-3 sm:py-2 px-3 rounded-md transition-colors"
+      <div className="mb-4 grid gap-3 rounded-lg border border-linha bg-cartao p-3.5 sm:grid-cols-[180px_200px_1fr_auto] sm:items-end">
+        <Campo rotulo="Dia">
+          <input
+            type="date"
+            value={data}
+            onChange={(e) => atualizarFiltro("data", e.target.value)}
+            className={classeCampo}
+          />
+        </Campo>
+        <Campo rotulo="Área">
+          <select
+            value={entidade}
+            onChange={(e) => atualizarFiltro("entidade", e.target.value)}
+            className={classeCampo}
           >
-            Limpar filtros
-          </button>
-        </div>
+            <option value="todos">Todas</option>
+            {ENTIDADES.map((e) => (
+              <option key={e} value={e}>{LABEL_ENTIDADE[e]}</option>
+            ))}
+          </select>
+        </Campo>
+        <Campo rotulo="Buscar">
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => atualizarFiltro("q", e.target.value)}
+            placeholder="Descrição ou pessoa"
+            className={classeCampo}
+          />
+        </Campo>
+        <Botao onClick={() => setSearchParams({})}>Limpar</Botao>
       </div>
 
-      <div className="bg-surface border border-border border-t-2 border-t-gold rounded-sm">
-        <div className="flex items-center gap-2 px-4 md:px-6 py-4">
-          <ScrollText size={15} className="text-olive" strokeWidth={2} />
-          <span className="font-mono text-[11px] tracking-[0.2em] uppercase text-text-muted">
-            {carregando ? "Carregando…" : `${logsFiltrados.length} ${logsFiltrados.length === 1 ? "registro" : "registros"} nesse dia`}
+      <section className="rounded-lg border border-linha bg-cartao">
+        <h2 className="flex justify-between border-b border-linha px-4 py-3 font-bold">
+          {formatarDiaPorExtenso(dataLocal(data))}
+          <span className="font-medium text-tinta-suave">
+            {carregando ? "Carregando…" : `${filtrados.length} ${filtrados.length === 1 ? "registro" : "registros"}`}
           </span>
-        </div>
-
-        <div className="border-t border-dashed border-gold/25" />
-
+        </h2>
         <ul>
-          {logsFiltrados.map((log, idx) => {
-            const Icone = ICONE_ACAO[log.acao];
-            return (
-              <li key={log.id} className="group relative">
-                <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-gold scale-y-0 group-hover:scale-y-100 transition-transform duration-200 ease-out" />
-                <div className="flex items-center gap-3 px-4 md:px-6 py-4">
-                  <div className={`w-8 h-8 rounded-full bg-surface-alt flex items-center justify-center shrink-0 ${COR_ACAO[log.acao]}`}>
-                    <Icone size={14} strokeWidth={2.25} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`font-mono text-[9px] tracking-wide uppercase ${COR_ACAO[log.acao]}`}>
-                        {LABEL_ACAO[log.acao]}
-                      </span>
-                      <span className="font-mono text-[9px] tracking-wide uppercase text-text-muted bg-surface-alt rounded px-1.5 py-0.5">
-                        {LABEL_ENTIDADE[log.entidade]}
-                      </span>
-                    </div>
-                    <p className="text-sm text-text mt-0.5 truncate">{log.descricao}</p>
-                    <p className="font-mono text-[10px] text-text-muted mt-0.5 truncate">
-                      {log.usuarioEmail}
-                    </p>
-                  </div>
-                  <span className="font-mono text-[10px] text-text-muted shrink-0">
-                    {formatarDataHoraISO(log.criadoEm)}
-                  </span>
-                </div>
-                {idx < logsFiltrados.length - 1 && (
-                  <div className="border-t border-dashed border-gold/25 mx-4 md:mx-6" />
-                )}
-              </li>
-            );
-          })}
-
-          {!carregando && logsFiltrados.length === 0 && (
-            <li className="px-6 py-12 text-center text-text-muted">
-              <ScrollText size={24} className="mx-auto mb-2" />
-              Nenhum registro encontrado com esses filtros
+          {filtrados.map((log) => (
+            <li key={log.id} className="grid grid-cols-[52px_1fr] gap-3.5 border-b border-linha px-4 py-3 last:border-b-0">
+              <time className="pt-px font-semibold text-tinta-suave tabular-nums">{formatarHoraISO(log.criadoEm)}</time>
+              <div className="min-w-0 break-words">
+                <Descricao texto={log.descricao} acao={log.acao} />
+                <small className="text-[13px] text-tinta-suave">
+                  {log.usuarioEmail} · {LABEL_ENTIDADE[log.entidade]}
+                </small>
+              </div>
             </li>
+          ))}
+          {!carregando && filtrados.length === 0 && (
+            <li className="px-4 py-10 text-center text-tinta-suave">Nenhum registro nesse dia com esses filtros.</li>
           )}
         </ul>
-      </div>
+      </section>
     </div>
   );
 }

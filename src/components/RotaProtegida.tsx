@@ -6,8 +6,8 @@ export default function RotaProtegida({ children }: { children: React.ReactNode 
 
   if (carregando) {
     return (
-      <div className="h-screen flex items-center justify-center bg-surface-alt text-text-muted">
-        Carregando...
+      <div className="flex h-dvh items-center justify-center bg-papel text-tinta-suave">
+        Carregando…
       </div>
     );
   }

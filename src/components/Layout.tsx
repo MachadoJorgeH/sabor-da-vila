@@ -1,179 +1,158 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import {
-  Package,
-  ClipboardList,
-  TrendingUp,
-  UtensilsCrossed,
-  Sun,
-  Moon,
-  LogOut,
-  Menu,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  History,
-  ScrollText,
-  Users,
-} from "lucide-react";
 import { useTheme } from "../hooks/useTheme";
-import logo from "../assets/logo.png";
 import { useAuth } from "../context/useAuth";
+import { LABEL_ROLE } from "../types/usuario";
+import type { RoleUsuario } from "../types/usuario";
+import logo from "../assets/logo.png";
 
-const navItems: { to: string; label: string; icon: typeof Package; adminOnly?: boolean }[] = [
-  { to: "/cardapio", label: "Cardápio", icon: UtensilsCrossed },
-  { to: "/estoque", label: "Estoque", icon: Package },
-  { to: "/pedidos", label: "Pedidos", icon: ClipboardList },
-  { to: "/financeiro", label: "Financeiro", icon: TrendingUp, adminOnly: true },
-  { to: "/historico", label: "Histórico", icon: History },
-  { to: "/logs", label: "Logs", icon: ScrollText, adminOnly: true },
-  { to: "/usuarios", label: "Usuários", icon: Users, adminOnly: true },
+interface ItemNav {
+  to: string;
+  label: string;
+}
+
+const NAV_EQUIPE: ItemNav[] = [
+  { to: "/pedidos", label: "Pedidos" },
+  { to: "/cozinha", label: "Cozinha" },
+  { to: "/cardapio", label: "Cardápio" },
+  { to: "/estoque", label: "Estoque" },
+  { to: "/gastos", label: "Gastos" },
+  { to: "/historico", label: "Histórico" },
 ];
+
+const NAV_ADMIN: ItemNav[] = [
+  { to: "/financeiro", label: "Financeiro" },
+  { to: "/logs", label: "Logs" },
+  { to: "/usuarios", label: "Usuários" },
+];
+
+function LinkNav({ item, onNavegar }: { item: ItemNav; onNavegar: () => void }) {
+  return (
+    <NavLink
+      to={item.to}
+      onClick={onNavegar}
+      className={({ isActive }) =>
+        `rounded-md px-3 py-2.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ouro ${
+          isActive
+            ? "bg-lateral-ativo text-lateral-ativo-texto font-semibold"
+            : "text-lateral-texto hover:bg-white/5 hover:text-white"
+        }`
+      }
+    >
+      {item.label}
+    </NavLink>
+  );
+}
 
 export default function Layout() {
   const { tema, alternar } = useTheme();
   const navigate = useNavigate();
   const { sair, usuario } = useAuth();
   const [menuAberto, setMenuAberto] = useState(false);
-  const [colapsada, setColapsada] = useState(
-    () => localStorage.getItem("sidebarColapsada") === "1"
-  );
-
-  useEffect(() => {
-    localStorage.setItem("sidebarColapsada", colapsada ? "1" : "0");
-  }, [colapsada]);
+  const ehAdmin = usuario?.role === "admin";
 
   function handleSair() {
-  sair();
-  navigate("/");
+    sair();
+    navigate("/");
+  }
+
+  function fecharMenu() {
+    setMenuAberto(false);
   }
 
   return (
-    <div className="flex h-screen bg-page-gradient">
+    <div className="flex h-dvh bg-papel">
       <a
         href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-gold-gradient focus:text-gold-contrast focus:px-4 focus:py-2 focus:rounded-md focus:font-heading focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-ouro focus:px-4 focus:py-2 focus:font-semibold focus:text-sobre-ouro"
       >
-        Pular para o conteúdo principal
+        Pular para o conteúdo
       </a>
 
       {menuAberto && (
         <button
           type="button"
-          onClick={() => setMenuAberto(false)}
+          onClick={fecharMenu}
           aria-label="Fechar menu"
-          className="fixed inset-0 bg-black/40 z-20 md:hidden"
+          className="fixed inset-0 z-20 bg-black/40 md:hidden"
         />
       )}
 
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-30 w-64 ${
-          colapsada ? "md:w-20" : "md:w-64"
-        } bg-sidebar border-r border-gold/20 flex flex-col transition-[width,transform] duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col bg-verde px-3.5 py-5 text-lateral-texto transition-transform duration-300 md:static md:w-[232px] md:translate-x-0 ${
           menuAberto ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0`}
+        }`}
       >
-        <div className="flex items-center justify-between md:justify-center py-6 px-4">
-          <img
-            src={logo}
-            alt="Sabor Da Vila"
-            width={128}
-            height={40}
-            className={`h-auto object-contain w-28 transition-[width] duration-300 ease-in-out ${
-              colapsada ? "md:w-10" : "md:w-32"
-            }`}
-          />
-          <button
-            onClick={() => setMenuAberto(false)}
-            className="md:hidden text-chalk rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            aria-label="Fechar menu"
-          >
-            <X size={20} />
-          </button>
-        </div>
+        <img
+          src={logo}
+          alt="Sabor da Vila"
+          width={112}
+          height={112}
+          className="mx-auto mb-6 h-28 w-28 object-contain"
+        />
 
-        <nav className="flex-1 px-3 py-6 space-y-1">
-          {navItems
-            .filter((item) => !item.adminOnly || usuario?.role === "admin")
-            .map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMenuAberto(false)}
-              title={label}
-              className={({ isActive }) =>
-                `relative flex items-center gap-3 px-4 py-3 rounded-md font-heading text-sm transition-colors ${
-                  colapsada ? "md:justify-center md:px-0" : ""
-                } ${
-                  isActive
-                    ? "text-chalk bg-white/5"
-                    : "text-chalk/70 hover:text-chalk hover:bg-white/5"
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon size={18} strokeWidth={1.75} className="shrink-0" />
-                  <span className={colapsada ? "md:sr-only" : ""}>{label}</span>
-                  <span
-                    className={`absolute left-4 right-4 bottom-1.5 h-0.5 bg-gold origin-left transition-transform duration-200 ease-out ${
-                      isActive ? "scale-x-100" : "scale-x-0"
-                    } ${colapsada ? "md:hidden" : ""}`}
-                  />
-                </>
-              )}
-            </NavLink>
+        <nav className="flex flex-col gap-0.5 overflow-y-auto" aria-label="Principal">
+          {NAV_EQUIPE.map((item) => (
+            <LinkNav key={item.to} item={item} onNavegar={fecharMenu} />
           ))}
+
+          {ehAdmin && (
+            <>
+              <span className="mx-3 mt-5 mb-1.5 text-xs text-lateral-grupo">Administração</span>
+              {NAV_ADMIN.map((item) => (
+                <LinkNav key={item.to} item={item} onNavegar={fecharMenu} />
+              ))}
+            </>
+          )}
         </nav>
 
-        <div className="hidden md:block px-3 pb-4">
+        <div className="mt-auto space-y-3 border-t border-white/12 px-3 pt-4 text-[13px]">
           <button
-            onClick={() => setColapsada((v) => !v)}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-chalk/70 hover:text-chalk hover:bg-white/5 transition-colors text-sm font-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            aria-label={colapsada ? "Expandir menu" : "Recolher menu"}
+            type="button"
+            role="switch"
+            aria-checked={tema === "dark"}
+            onClick={alternar}
+            className="flex w-full items-center justify-between rounded-md py-1 text-left hover:text-white focus-visible:outline-2 focus-visible:outline-ouro"
           >
-            {colapsada ? <ChevronRight size={18} className="shrink-0" /> : <ChevronLeft size={18} className="shrink-0" />}
-            <span className={colapsada ? "sr-only" : ""}>Recolher</span>
+            <span>Modo escuro</span>
+            <span
+              aria-hidden
+              className={`relative h-5 w-9 rounded-full transition-colors ${tema === "dark" ? "bg-ouro" : "bg-white/20"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${tema === "dark" ? "left-[18px]" : "left-0.5"}`}
+              />
+            </span>
           </button>
+          <div className="flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <b className="block truncate font-semibold text-white">{usuario?.name}</b>
+              {LABEL_ROLE[usuario?.role as RoleUsuario] ?? usuario?.role}
+            </div>
+            <button
+              type="button"
+              onClick={handleSair}
+              className="underline underline-offset-2 hover:text-white focus-visible:outline-2 focus-visible:outline-ouro rounded"
+            >
+              Sair
+            </button>
+          </div>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="h-1 bg-gold-gradient" />
-
-        <header className="h-14 md:h-16 bg-card-soft border-b border-border flex items-center justify-between px-3 md:px-6">
-          <div className="flex items-center gap-2 md:gap-3 min-w-0">
-            <button
-              onClick={() => setMenuAberto(true)}
-              className="md:hidden text-text-muted shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              aria-label="Abrir menu"
-            >
-              <Menu size={22} />
-            </button>
-            <span className="font-heading font-semibold text-text text-sm md:text-base truncate">
-              Sabor Da Vila
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={alternar}
-              className="p-2 rounded-full hover:bg-surface-alt transition-colors text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              aria-label="Alternar tema"
-            >
-              {tema === "light" ? <Moon size={18} /> : <Sun size={18} />}
-            </button>
-            <button
-              onClick={handleSair}
-              className="p-2 rounded-full hover:bg-surface-alt transition-colors text-text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              aria-label="Sair"
-            >
-              <LogOut size={18} />
-            </button>
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between bg-verde px-4 py-3 text-white md:hidden">
+          <span className="font-display largura-larga text-lg font-extrabold">Sabor da Vila</span>
+          <button
+            type="button"
+            onClick={() => setMenuAberto(true)}
+            className="rounded-md border border-white/30 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-ouro"
+          >
+            Menu
+          </button>
         </header>
 
-        <main id="conteudo-principal" className="flex-1 overflow-y-auto p-3 md:p-6">
+        <main id="conteudo-principal" className="flex-1 overflow-y-auto px-4 py-5 md:px-7 md:py-6">
           <Outlet />
         </main>
       </div>

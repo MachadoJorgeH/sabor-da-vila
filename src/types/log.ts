@@ -1,17 +1,13 @@
 export type AcaoLog = "criar" | "atualizar" | "remover";
-export type EntidadeLog = "pedido" | "cardapio" | "estoque" | "gasto";
-
-export const LABEL_ACAO: Record<AcaoLog, string> = {
-  criar: "Criou",
-  atualizar: "Atualizou",
-  remover: "Removeu",
-};
+export type EntidadeLog = "pedido" | "venda" | "cardapio" | "estoque" | "gasto" | "usuario";
 
 export const LABEL_ENTIDADE: Record<EntidadeLog, string> = {
-  pedido: "Pedido",
+  pedido: "Pedidos",
+  venda: "Vendas",
   cardapio: "Cardápio",
   estoque: "Estoque",
-  gasto: "Gasto",
+  gasto: "Gastos",
+  usuario: "Usuários",
 };
 
 export interface LogAuditoria {

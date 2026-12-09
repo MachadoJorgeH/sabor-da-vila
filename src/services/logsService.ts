@@ -22,6 +22,8 @@ const ENTIDADE_DA_API: Record<string, EntidadeLog> = {
   inventory: "estoque",
   expense: "gasto",
   order: "pedido",
+  sale: "venda",
+  user: "usuario",
 };
 
 function paraLog(entry: AuditLogApi): LogAuditoria {

@@ -1,9 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-import { ChefHat, Lock } from "lucide-react";
 import { useAuth } from "../context/useAuth";
+import { ApiError } from "../api/client";
+import Botao from "../components/ui/Botao";
+import Campo from "../components/ui/Campo";
+import { classeCampo } from "../components/ui/estilos";
 import logo from "../assets/logo.png";
+
+function mensagemDeErro(erro: unknown): string {
+  if (erro instanceof ApiError && erro.status === 429) {
+    return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  }
+  if (erro instanceof ApiError && erro.status === 401) {
+    return "E-mail ou senha incorretos.";
+  }
+  return "Não foi possível entrar agora. Confira a internet e tente de novo.";
+}
 
 export default function Login() {
   const navigate = useNavigate();
@@ -20,72 +32,43 @@ export default function Login() {
 
     try {
       await entrar(email, senha);
-      navigate("/estoque");
-    } catch {
-      setErro("E-mail ou senha incorretos.");
+      navigate("/pedidos");
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
     } finally {
       setEntrando(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex bg-page-gradient">
-      {/* Painel de boas-vindas — visível a partir de telas médias */}
-      <div className="hidden md:flex md:w-[42%] lg:w-[38%] flex-col justify-between bg-gold-gradient-diagonal text-gold-contrast p-10 lg:p-12 relative overflow-hidden">
-        <div className="flex items-center gap-2">
-          <img src={logo} alt="" width={28} height={28} className="w-7 h-7 object-contain" />
-          <span className="font-mono text-[11px] tracking-[0.3em] uppercase text-gold-contrast/70">
-            Sabor da Vila
-          </span>
-        </div>
-
-        <div>
-          <p className="font-heading text-4xl lg:text-5xl font-semibold leading-[1.05] tracking-tight text-balance mb-4">
-            Bem-vindo
-            <br />
-            de volta.
-          </p>
-          <p className="font-body text-sm text-gold-contrast/80 max-w-xs">
-            Café da manhã, almoço e pizzas — o painel que mantém a vila
-            funcionando.
-          </p>
-        </div>
-
-        <div className="h-6 -mx-10 lg:-mx-12 -mb-10 lg:-mb-12 bg-awning-stripes" />
+    <div className="flex min-h-dvh flex-col bg-papel md:flex-row">
+      <div className="flex items-center justify-center bg-verde px-6 py-8 md:w-[42%] md:flex-col md:gap-6 md:py-12">
+        <img
+          src={logo}
+          alt="Sabor da Vila"
+          width={220}
+          height={220}
+          className="h-28 w-28 object-contain md:h-56 md:w-56"
+        />
+        <p className="hidden max-w-xs text-center text-lateral-texto md:block">
+          Pedidos, cozinha, estoque e caixa do Sabor da Vila em um só lugar.
+        </p>
       </div>
 
-      {/* Comanda de acesso */}
-      <div className="flex-1 flex items-center justify-center p-4 md:p-10">
+      <div className="flex flex-1 items-start justify-center px-4 py-10 md:items-center">
         <form
           onSubmit={handleSubmit}
-          className="motion-safe:animate-[ticket-in_0.5s_ease-out] bg-card-soft ticket-edge-top rounded-lg shadow-sm w-full max-w-sm"
+          className="w-full max-w-sm rounded-lg border border-linha bg-cartao p-6 md:p-8"
         >
-          <div className="flex flex-col items-center pt-8 px-6 md:px-8">
-            <div className="flex items-center gap-3 mb-4">
-              <img src={logo} alt="Sabor Da Vila" width={48} height={48} className="w-12 h-12 object-contain" />
-              <div className="w-12 h-12 rounded-full bg-gold-gradient flex items-center justify-center shadow-sm">
-                <ChefHat
-                  className="text-gold-contrast"
-                  size={20}
-                  strokeWidth={1.75}
-                />
-              </div>
-            </div>
-            <span className="font-mono text-[11px] tracking-[0.3em] uppercase text-text-muted">
-              Comanda Nº 001
-            </span>
-            <h1 className="font-heading font-semibold text-text text-lg mt-1">
-              Control Center
-            </h1>
-          </div>
+          <h1 className="font-display largura-larga text-[28px] font-extrabold leading-none">
+            Entrar no painel
+          </h1>
+          <p className="mt-2 text-tinta-suave">
+            Use o e-mail e a senha que o administrador cadastrou para você.
+          </p>
 
-          <div className="border-t border-dashed border-gold/25 mx-6 md:mx-8 mt-6" />
-
-          <div className="px-6 md:px-8 pt-6 space-y-5">
-            <div>
-              <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-                E-mail
-              </label>
+          <div className="mt-6 space-y-4">
+            <Campo rotulo="E-mail">
               <input
                 type="email"
                 name="email"
@@ -93,14 +76,11 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
+                className={classeCampo}
               />
-            </div>
+            </Campo>
 
-            <div>
-              <label className="block font-mono text-[11px] tracking-[0.15em] uppercase text-text-muted mb-1.5">
-                Senha
-              </label>
+            <Campo rotulo="Senha">
               <input
                 type="password"
                 name="password"
@@ -108,32 +88,19 @@ export default function Login() {
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 required
-                className="w-full border border-border rounded-md px-3 py-3 sm:py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold bg-surface text-text"
+                className={classeCampo}
               />
-            </div>
+            </Campo>
 
             {erro && (
-              <p role="alert" aria-live="polite" className="text-sm text-paprika">
+              <p role="alert" className="rounded-md bg-tomate-claro px-3 py-2 text-sm font-semibold text-tomate-texto">
                 {erro}
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={entrando}
-              className="w-full bg-gold-gradient hover:opacity-90 transition-opacity text-gold-contrast font-heading font-semibold py-2.5 md:py-2 rounded-md disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
-            >
+            <Botao type="submit" variante="principal" cheio disabled={entrando}>
               {entrando ? "Entrando…" : "Entrar"}
-            </button>
-          </div>
-
-          <div className="border-t border-dashed border-gold/25 mx-6 md:mx-8 mt-6" />
-
-          <div className="flex items-center justify-center gap-1.5 py-5">
-            <Lock size={12} className="text-olive" strokeWidth={2} />
-            <span className="font-mono text-[10px] tracking-[0.15em] uppercase text-text-muted">
-              Acesso restrito · Equipe
-            </span>
+            </Botao>
           </div>
         </form>
       </div>

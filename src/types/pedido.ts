@@ -24,18 +24,23 @@ export interface Pedido {
   criadoEm: string;
 }
 
-export const PROXIMO_STATUS: Record<StatusPedido, StatusPedido | null> = {
-  recebido: "em_preparo",
-  em_preparo: "pronto",
-  pronto: "entregue",
-  entregue: null,
-};
-
 export const LABEL_STATUS: Record<StatusPedido, string> = {
   recebido: "Recebido",
   em_preparo: "Em preparo",
   pronto: "Pronto",
   entregue: "Entregue",
+};
+
+export interface AcaoDoStatus {
+  rotulo: string;
+  variante: "verde" | "principal";
+}
+
+export const ACAO_DO_STATUS: Record<StatusPedido, AcaoDoStatus | null> = {
+  recebido: { rotulo: "Iniciar preparo", variante: "verde" },
+  em_preparo: { rotulo: "Marcar pronto", variante: "verde" },
+  pronto: { rotulo: "Entregar", variante: "principal" },
+  entregue: null,
 };
 
 export function totalPedido(pedido: Pedido): number {
