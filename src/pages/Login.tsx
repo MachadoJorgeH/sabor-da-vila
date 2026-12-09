@@ -42,7 +42,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-papel md:flex-row">
-      <div className="flex items-center justify-center bg-verde px-6 py-8 md:w-[42%] md:flex-col md:gap-6 md:py-12">
+      <div className="fundo-folhas flex items-center justify-center px-6 py-8 md:w-[42%] md:flex-col md:gap-6 md:py-12">
         <img
           src={logo}
           alt="Sabor da Vila"
