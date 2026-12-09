@@ -11,4 +11,5 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 ENV ASPNETCORE_ENVIRONMENT=Production
-ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} dotnet SaborDaVila.Api.dll"]
+ENV ASPNETCORE_HTTP_PORTS=8080
+CMD ["dotnet", "SaborDaVila.Api.dll"]

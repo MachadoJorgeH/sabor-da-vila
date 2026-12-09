@@ -32,3 +32,6 @@ scripts/serviceAccountKey.json
 **/bin/
 **/obj/
 TestResults/
+
+# Local database backups
+backups/
