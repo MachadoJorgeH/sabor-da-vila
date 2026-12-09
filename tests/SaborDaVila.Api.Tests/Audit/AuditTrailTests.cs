@@ -60,6 +60,33 @@ public class AuditTrailTests(ApiFactory factory) : IntegrationTest(factory)
     }
 
     [Fact]
+    public async Task Deleting_a_delivered_order_cancels_its_sale_and_logs_it()
+    {
+        var admin = await Factory.CreateClientAsAsync("admin");
+        var pizza = await admin.CreateMenuItemAsync("Calabresa", 5500, "Pizzas");
+        var order = await admin.CreateOrderAsync(ApiData.NewOrder((pizza.Id, 1)));
+        foreach (var expected in new[] { OrderStatus.Received, OrderStatus.Preparing, OrderStatus.Ready })
+            (await admin.PostAsJsonAsync($"/api/orders/{order.Id}/advance", new { expectedStatus = expected })).EnsureSuccessStatusCode();
+        Assert.Equal(1L, await Factory.ScalarAsync<long>("SELECT COUNT(*) FROM sales"));
+
+        (await admin.DeleteAsync($"/api/orders/{order.Id}")).EnsureSuccessStatusCode();
+
+        Assert.Equal(0L, await Factory.ScalarAsync<long>("SELECT COUNT(*) FROM sales"));
+        var entry = Assert.Single(await LogsAsync(admin), e => e is { Action: "delete", Entity: "order" });
+        Assert.Contains("cancelou a venda de R$ 55,00", entry.Description);
+    }
+
+    [Fact]
+    public async Task Menu_names_are_saved_without_surrounding_spaces()
+    {
+        var admin = await Factory.CreateClientAsAsync("admin");
+
+        var item = await admin.CreateMenuItemAsync("  Pizza Bacon - Grande ", 5000, "Pizzas");
+
+        Assert.Equal("Pizza Bacon - Grande", item.Name);
+    }
+
+    [Fact]
     public async Task Audit_log_rows_cannot_be_updated_or_deleted_directly()
     {
         var admin = await Factory.CreateClientAsAsync("admin");

@@ -13,6 +13,7 @@ public class MenuService(MenuRepository repository, DbSessionFactory db, AuditSe
 
     public async Task<MenuItem> CreateAsync(MenuItemInput input)
     {
+        input = input.Normalized();
         var error = input.Validate();
         if (error is not null)
             throw new ValidationException(error);
@@ -27,6 +28,7 @@ public class MenuService(MenuRepository repository, DbSessionFactory db, AuditSe
 
     public async Task<MenuItem?> UpdateAsync(Guid id, MenuItemInput input)
     {
+        input = input.Normalized();
         var error = input.Validate();
         if (error is not null)
             throw new ValidationException(error);

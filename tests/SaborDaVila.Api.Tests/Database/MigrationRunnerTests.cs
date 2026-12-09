@@ -73,6 +73,32 @@ public class MigrationRunnerTests(ApiFactory factory)
         Assert.Null(await conn.QuerySingleOrDefaultAsync<string>("SELECT to_regclass('should_not_exist')::text"));
     }
 
+    [Fact]
+    public async Task The_data_fix_removes_only_the_test_sale_and_trims_menu_names()
+    {
+        await using var dataSource = NpgsqlDataSource.Create(await factory.CreateEmptyDatabaseAsync());
+        await NewRunner(dataSource).RunAsync(CopyMigrationsUpTo(10));
+        await using (var conn = await dataSource.OpenConnectionAsync())
+        {
+            await conn.ExecuteAsync("""
+                INSERT INTO menu_items (name, price_cents, category) VALUES ('Pizza Bacon - Grande ', 5000, 'Pizzas');
+                INSERT INTO sales (table_label, origin, total_cents, created_at) VALUES
+                    ('Mesa 5', 'hall', 6690, '2026-12-09 22:17:00+00'),
+                    ('Mesa 5', 'hall', 6690, '2026-12-11 22:17:00+00'),
+                    ('Balcão', 'hall', 6690, '2026-12-09 22:30:00+00');
+                """);
+        }
+
+        await NewRunner(dataSource).RunAsync();
+
+        await using var check = await dataSource.OpenConnectionAsync();
+        Assert.Equal(2L, await check.QuerySingleAsync<long>("SELECT count(*) FROM sales"));
+        Assert.Equal(0L, await check.QuerySingleAsync<long>(
+            "SELECT count(*) FROM sales WHERE table_label = 'Mesa 5' AND created_at < '2026-12-10'"));
+        Assert.Equal("Pizza Bacon - Grande", await check.QuerySingleAsync<string>("SELECT name FROM menu_items"));
+        Assert.Equal(1L, await check.QuerySingleAsync<long>("SELECT count(*) FROM audit_log WHERE entity = 'sale'"));
+    }
+
     private static MigrationRunner NewRunner(NpgsqlDataSource dataSource) =>
         new(dataSource, NullLogger<MigrationRunner>.Instance);
 
