@@ -31,7 +31,7 @@ public static class ExpenseEndpoints
             if (updated is null)
                 throw new NotFoundException("expense not found");
             return Results.Ok(updated);
-        });
+        }).RequireAuthorization("Admin");
 
         group.MapDelete("/{id:guid}", async (Guid id, ExpenseService service) =>
         {
@@ -39,6 +39,6 @@ public static class ExpenseEndpoints
             if (!deleted)
                 throw new NotFoundException("expense not found");
             return Results.NoContent();
-        });
+        }).RequireAuthorization("Admin");
     }
 }

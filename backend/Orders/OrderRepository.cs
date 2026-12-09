@@ -1,29 +1,34 @@
 using Dapper;
 using Npgsql;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Orders;
 
-public class OrderRepository
+public class OrderRepository(NpgsqlDataSource dataSource)
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private const string OrderColumns = """
+        id AS "Id", table_label AS "TableLabel", origin AS "Origin",
+        status AS "Status", note AS "Note",
+        created_at AS "CreatedAt", updated_at AS "UpdatedAt"
+        """;
 
-    public OrderRepository(NpgsqlDataSource dataSource)
-    {
-        _dataSource = dataSource;
-    }
+    private const string ItemColumns = """
+        id AS "Id", order_id AS "OrderId", menu_item_id AS "MenuItemId",
+        name AS "Name", unit_price_cents AS "UnitPriceCents", quantity AS "Quantity"
+        """;
 
-    public async Task<Order> CreateAsync(
+    public async Task<Order?> CreateAsync(
         string tableLabel,
         string origin,
         string? note,
-        IReadOnlyList<OrderItemToCreate> items)
+        IReadOnlyList<OrderItemToCreate> items,
+        string? idempotencyKey)
     {
-        const string insertOrderSql = """
-            INSERT INTO orders (table_label, origin, note)
-            VALUES (@TableLabel, @Origin, @Note)
-            RETURNING id AS "Id", table_label AS "TableLabel", origin AS "Origin",
-                      status AS "Status", note AS "Note",
-                      created_at AS "CreatedAt", updated_at AS "UpdatedAt"
+        const string insertOrderSql = $"""
+            INSERT INTO orders (table_label, origin, note, idempotency_key)
+            VALUES (@TableLabel, @Origin, @Note, @IdempotencyKey)
+            ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+            RETURNING {OrderColumns}
             """;
 
         const string insertItemSql = """
@@ -33,167 +38,136 @@ public class OrderRepository
                       unit_price_cents AS "UnitPriceCents", quantity AS "Quantity"
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await dataSource.OpenConnectionAsync();
         await using var tx = await conn.BeginTransactionAsync();
 
-        var order = await conn.QuerySingleAsync<OrderRow>(
+        var order = await conn.QuerySingleOrDefaultAsync<OrderRow>(
             insertOrderSql,
-            new { TableLabel = tableLabel, Origin = origin, Note = note },
+            new { TableLabel = tableLabel, Origin = origin, Note = note, IdempotencyKey = idempotencyKey },
             tx);
+
+        if (order is null)
+        {
+            await tx.RollbackAsync();
+            return null;
+        }
 
         var savedItems = new List<OrderItem>();
         foreach (var item in items)
         {
-            var savedItem = await conn.QuerySingleAsync<OrderItem>(
+            savedItems.Add(await conn.QuerySingleAsync<OrderItem>(
                 insertItemSql,
-                new
-                {
-                    OrderId = order.Id,
-                    item.MenuItemId,
-                    item.Name,
-                    item.UnitPriceCents,
-                    item.Quantity,
-                },
-                tx);
-            savedItems.Add(savedItem);
+                new { OrderId = order.Id, item.MenuItemId, item.Name, item.UnitPriceCents, item.Quantity },
+                tx));
         }
 
         await tx.CommitAsync();
-
-        return new Order(
-            order.Id, order.TableLabel, order.Origin, order.Status,
-            order.Note, order.CreatedAt, order.UpdatedAt, savedItems);
+        return order.ToOrder(savedItems);
     }
 
-        public async Task<Order?> GetByIdAsync(Guid id)
+    public async Task<Order?> GetByIdAsync(Guid id)
     {
-        const string orderSql = """
-            SELECT id AS "Id", table_label AS "TableLabel", origin AS "Origin",
-                   status AS "Status", note AS "Note",
-                   created_at AS "CreatedAt", updated_at AS "UpdatedAt"
-            FROM orders
-            WHERE id = @Id
-            """;
+        const string sql = $"SELECT {OrderColumns} FROM orders WHERE id = @Id";
 
-        const string itemsSql = """
-            SELECT id AS "Id", menu_item_id AS "MenuItemId", name AS "Name",
-                   unit_price_cents AS "UnitPriceCents", quantity AS "Quantity"
-            FROM order_items
-            WHERE order_id = @Id
-            """;
-
-        await using var conn = await _dataSource.OpenConnectionAsync();
-
-        var order = await conn.QuerySingleOrDefaultAsync<OrderRow>(orderSql, new { Id = id });
-        if (order is null) return null;
-
-        var items = (await conn.QueryAsync<OrderItem>(itemsSql, new { Id = id })).ToList();
-
-        return new Order(
-            order.Id, order.TableLabel, order.Origin, order.Status,
-            order.Note, order.CreatedAt, order.UpdatedAt, items);
+        await using var conn = await dataSource.OpenConnectionAsync();
+        var order = await conn.QuerySingleOrDefaultAsync<OrderRow>(sql, new { Id = id });
+        return order is null ? null : (await LoadItemsAsync(conn, [order])).Single();
     }
 
-        public async Task<Order> AdvanceStatusAsync(Order order, string nextStatus)
+    public async Task<Order?> GetByIdempotencyKeyAsync(string idempotencyKey)
+    {
+        const string sql = $"SELECT {OrderColumns} FROM orders WHERE idempotency_key = @Key";
+
+        await using var conn = await dataSource.OpenConnectionAsync();
+        var order = await conn.QuerySingleOrDefaultAsync<OrderRow>(sql, new { Key = idempotencyKey });
+        return order is null ? null : (await LoadItemsAsync(conn, [order])).Single();
+    }
+
+    public async Task<bool> AdvanceStatusAsync(Guid id, string expectedStatus, string nextStatus)
     {
         const string updateStatusSql = """
-            UPDATE orders SET status = @Status, updated_at = now()
-            WHERE id = @Id
+            UPDATE orders SET status = @Next, updated_at = now()
+            WHERE id = @Id AND status = @Expected
             """;
 
         const string insertSaleSql = """
             INSERT INTO sales (order_id, table_label, origin, note, total_cents)
-            VALUES (@OrderId, @TableLabel, @Origin, @Note, @TotalCents)
+            SELECT o.id, o.table_label, o.origin, o.note,
+                   COALESCE((SELECT SUM(i.unit_price_cents * i.quantity) FROM order_items i WHERE i.order_id = o.id), 0)
+            FROM orders o
+            WHERE o.id = @Id
             RETURNING id
             """;
 
-        const string insertSaleItemSql = """
+        const string insertSaleItemsSql = """
             INSERT INTO sale_items (sale_id, menu_item_id, name, unit_price_cents, quantity)
-            VALUES (@SaleId, @MenuItemId, @Name, @UnitPriceCents, @Quantity)
+            SELECT @SaleId, menu_item_id, name, unit_price_cents, quantity
+            FROM order_items
+            WHERE order_id = @Id
             """;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await dataSource.OpenConnectionAsync();
         await using var tx = await conn.BeginTransactionAsync();
 
-        await conn.ExecuteAsync(updateStatusSql, new { Status = nextStatus, order.Id }, tx);
+        var affected = await conn.ExecuteAsync(
+            updateStatusSql, new { Id = id, Expected = expectedStatus, Next = nextStatus }, tx);
+
+        if (affected == 0)
+        {
+            await tx.RollbackAsync();
+            return false;
+        }
 
         if (nextStatus == OrderStatus.Delivered)
         {
-            var totalCents = order.Items.Sum(i => i.UnitPriceCents * i.Quantity);
-
-            var saleId = await conn.QuerySingleAsync<Guid>(insertSaleSql, new
-            {
-                OrderId = order.Id,
-                order.TableLabel,
-                order.Origin,
-                order.Note,
-                TotalCents = totalCents,
-            }, tx);
-
-            foreach (var item in order.Items)
-            {
-                await conn.ExecuteAsync(insertSaleItemSql, new
-                {
-                    SaleId = saleId,
-                    item.MenuItemId,
-                    item.Name,
-                    item.UnitPriceCents,
-                    item.Quantity,
-                }, tx);
-            }
+            var saleId = await conn.QuerySingleAsync<Guid>(insertSaleSql, new { Id = id }, tx);
+            await conn.ExecuteAsync(insertSaleItemsSql, new { SaleId = saleId, Id = id }, tx);
         }
 
         await tx.CommitAsync();
-
-        return order with { Status = nextStatus };
+        return true;
     }
 
-        public async Task<IReadOnlyList<Order>> ListAsync(DateTime since)
+    public async Task<IReadOnlyList<Order>> ListAsync(DateTime since)
     {
-        const string ordersSql = """
-            SELECT id AS "Id", table_label AS "TableLabel", origin AS "Origin",
-                   status AS "Status", note AS "Note",
-                   created_at AS "CreatedAt", updated_at AS "UpdatedAt"
+        const string sql = $"""
+            SELECT {OrderColumns}
             FROM orders
-            WHERE created_at >= @Since
+            WHERE created_at >= @Since OR status <> 'delivered'
             ORDER BY created_at
             """;
 
-        const string itemsSql = """
-            SELECT id AS "Id", order_id AS "OrderId", menu_item_id AS "MenuItemId",
-                   name AS "Name", unit_price_cents AS "UnitPriceCents", quantity AS "Quantity"
-            FROM order_items
-            WHERE order_id = ANY(@OrderIds)
-            """;
-
-        await using var conn = await _dataSource.OpenConnectionAsync();
-
-        var orders = (await conn.QueryAsync<OrderRow>(ordersSql, new { Since = since })).ToList();
-        if (orders.Count == 0) return [];
-
-        var orderIds = orders.Select(o => o.Id).ToArray();
-        var itemRows = await conn.QueryAsync<OrderItemRow>(itemsSql, new { OrderIds = orderIds });
-
-        var itemsByOrder = itemRows
-            .GroupBy(i => i.OrderId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(i => new OrderItem(
-                    i.Id, i.MenuItemId, i.Name, i.UnitPriceCents, i.Quantity)).ToList());
-
-        return orders
-            .Select(o => new Order(
-                o.Id, o.TableLabel, o.Origin, o.Status, o.Note, o.CreatedAt, o.UpdatedAt,
-                itemsByOrder.GetValueOrDefault(o.Id) ?? []))
-            .ToList();
+        await using var conn = await dataSource.OpenConnectionAsync();
+        var orders = (await conn.QueryAsync<OrderRow>(sql, new { Since = since })).ToList();
+        return orders.Count == 0 ? [] : await LoadItemsAsync(conn, orders);
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public async Task<Order?> GetForUpdateAsync(DbSession session, Guid id)
+    {
+        const string sql = $"SELECT {OrderColumns} FROM orders WHERE id = @Id FOR UPDATE";
+
+        var order = await session.Connection.QuerySingleOrDefaultAsync<OrderRow>(sql, new { Id = id }, session.Transaction);
+        return order is null ? null : (await LoadItemsAsync(session.Connection, [order], session.Transaction)).Single();
+    }
+
+    public async Task DeleteAsync(DbSession session, Guid id)
     {
         const string sql = "DELETE FROM orders WHERE id = @Id";
-        await using var conn = await _dataSource.OpenConnectionAsync();
-        var affected = await conn.ExecuteAsync(sql, new { Id = id });
-        return affected > 0;
+        await session.Connection.ExecuteAsync(sql, new { Id = id }, session.Transaction);
+    }
+
+    private static async Task<List<Order>> LoadItemsAsync(
+        NpgsqlConnection conn, IReadOnlyList<OrderRow> orders, NpgsqlTransaction? transaction = null)
+    {
+        const string sql = $"SELECT {ItemColumns} FROM order_items WHERE order_id = ANY(@OrderIds)";
+
+        var itemRows = await conn.QueryAsync<OrderItemRow>(
+            sql, new { OrderIds = orders.Select(o => o.Id).ToArray() }, transaction);
+        var itemsByOrder = itemRows
+            .GroupBy(i => i.OrderId)
+            .ToDictionary(g => g.Key, g => g.Select(i => i.ToItem()).ToList());
+
+        return orders.Select(o => o.ToOrder(itemsByOrder.GetValueOrDefault(o.Id) ?? [])).ToList();
     }
 
     private record OrderItemRow(
@@ -202,7 +176,10 @@ public class OrderRepository
         Guid? MenuItemId,
         string Name,
         long UnitPriceCents,
-        int Quantity);
+        int Quantity)
+    {
+        public OrderItem ToItem() => new(Id, MenuItemId, Name, UnitPriceCents, Quantity);
+    }
 
     private record OrderRow(
         Guid Id,
@@ -211,5 +188,9 @@ public class OrderRepository
         string Status,
         string? Note,
         DateTime CreatedAt,
-        DateTime UpdatedAt);
+        DateTime UpdatedAt)
+    {
+        public Order ToOrder(IReadOnlyList<OrderItem> items) =>
+            new(Id, TableLabel, Origin, Status, Note, CreatedAt, UpdatedAt, items);
+    }
 }

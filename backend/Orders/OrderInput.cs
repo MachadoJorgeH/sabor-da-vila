@@ -6,7 +6,6 @@ public record OrderInput(
     string? Note,
     IReadOnlyList<OrderItemInput> Items
 )
-
 {
     public string? Validate()
     {
@@ -34,3 +33,5 @@ public record OrderItemToCreate(
     long UnitPriceCents,
     int Quantity
 );
+
+public record AdvanceOrderInput(string ExpectedStatus);

@@ -1,22 +1,14 @@
 using SaborDaVila.Api.Audit;
 using SaborDaVila.Api.Common;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Expenses;
 
-public class ExpenseService
+public class ExpenseService(ExpenseRepository repository, DbSessionFactory db, AuditService audit)
 {
-    private readonly ExpenseRepository _repository;
-    private readonly AuditService _audit;
+    public Task<IReadOnlyList<Expense>> ListAsync() => repository.ListAsync();
 
-    public ExpenseService(ExpenseRepository repository, AuditService audit)
-    {
-        _repository = repository;
-        _audit = audit;
-    }
-
-    public Task<IReadOnlyList<Expense>> ListAsync() => _repository.ListAsync();
-
-    public Task<Expense?> GetByIdAsync(Guid id) => _repository.GetByIdAsync(id);
+    public Task<Expense?> GetByIdAsync(Guid id) => repository.GetByIdAsync(id);
 
     public async Task<Expense> CreateAsync(ExpenseInput input)
     {
@@ -24,8 +16,10 @@ public class ExpenseService
         if (error is not null)
             throw new ValidationException(error);
 
-        var created = await _repository.CreateAsync(input);
-        await _audit.RecordAsync("create", "expense", $"lançou o gasto '{created.Description}'");
+        await using var session = await db.BeginAsync();
+        var created = await repository.CreateAsync(session, input);
+        await audit.RecordAsync(session, "create", "expense", $"lançou o gasto {Describe(created)}");
+        await session.CommitAsync();
         return created;
     }
 
@@ -35,17 +29,33 @@ public class ExpenseService
         if (error is not null)
             throw new ValidationException(error);
 
-        var updated = await _repository.UpdateAsync(id, input);
-        if (updated is not null)
-            await _audit.RecordAsync("update", "expense", $"atualizou o gasto '{updated.Description}'");
+        var before = await repository.GetByIdAsync(id);
+
+        await using var session = await db.BeginAsync();
+        var updated = await repository.UpdateAsync(session, id, input);
+        if (updated is null)
+            return null;
+
+        var description = before is null
+            ? $"atualizou o gasto {Describe(updated)}"
+            : $"atualizou o gasto {Describe(before)} → {Describe(updated)}";
+        await audit.RecordAsync(session, "update", "expense", description);
+        await session.CommitAsync();
         return updated;
     }
 
     public async Task<bool> DeleteAsync(Guid id)
     {
-        var deleted = await _repository.DeleteAsync(id);
-        if (deleted)
-            await _audit.RecordAsync("delete", "expense", $"removeu um gasto ({id})");
-        return deleted;
+        await using var session = await db.BeginAsync();
+        var deleted = await repository.DeleteAsync(session, id);
+        if (deleted is null)
+            return false;
+
+        await audit.RecordAsync(session, "delete", "expense", $"removeu o gasto {Describe(deleted)}");
+        await session.CommitAsync();
+        return true;
     }
+
+    private static string Describe(Expense expense) =>
+        $"'{expense.Description}' ({expense.Category}, {AuditService.Money(expense.AmountCents)})";
 }

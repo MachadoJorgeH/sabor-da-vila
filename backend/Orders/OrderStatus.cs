@@ -14,6 +14,9 @@ public static class OrderStatus
         [Ready] = Delivered
     };
 
+    public static bool IsValid(string? status) =>
+        status is Received or Preparing or Ready or Delivered;
+
     public static string? Next(string current) =>
-        Transitions.TryGetValue(current, out var next) ? next : null;
+        Transitions.GetValueOrDefault(current);
 }

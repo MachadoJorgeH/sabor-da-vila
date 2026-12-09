@@ -48,20 +48,26 @@ public class FinanceRepository
     public async Task<IReadOnlyList<DailyRevenue>> DailyAsync(DateOnly from, DateOnly to)
     {
         const string sql = """
-            WITH day_spine AS (
+            WITH bounds AS (
+                SELECT (@From::timestamp + INTERVAL '5 hours') AT TIME ZONE 'America/Sao_Paulo' AS start_at,
+                       (@To::timestamp + INTERVAL '1 day 5 hours') AT TIME ZONE 'America/Sao_Paulo' AS end_at
+            ),
+            day_spine AS (
                 SELECT generate_series(@From::timestamp, @To::timestamp, INTERVAL '1 day')::date AS day
             ),
             sales_by_day AS (
-                SELECT (created_at AT TIME ZONE 'America/Sao_Paulo')::date AS day,
-                       SUM(total_cents)::bigint AS revenue_cents,
+                SELECT ((s.created_at AT TIME ZONE 'America/Sao_Paulo') - INTERVAL '5 hours')::date AS day,
+                       SUM(s.total_cents)::bigint AS revenue_cents,
                        COUNT(*)::int AS sales_count
-                FROM sales
+                FROM sales s, bounds b
+                WHERE s.created_at >= b.start_at AND s.created_at < b.end_at
                 GROUP BY 1
             ),
             expenses_by_day AS (
-                SELECT (created_at AT TIME ZONE 'America/Sao_Paulo')::date AS day,
-                       SUM(amount_cents)::bigint AS expense_cents
-                FROM expenses
+                SELECT ((e.created_at AT TIME ZONE 'America/Sao_Paulo') - INTERVAL '5 hours')::date AS day,
+                       SUM(e.amount_cents)::bigint AS expense_cents
+                FROM expenses e, bounds b
+                WHERE e.created_at >= b.start_at AND e.created_at < b.end_at
                 GROUP BY 1
             )
             SELECT sp.day AS "Day",

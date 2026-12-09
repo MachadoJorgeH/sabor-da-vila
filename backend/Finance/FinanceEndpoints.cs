@@ -1,3 +1,5 @@
+using SaborDaVila.Api.Common;
+
 namespace SaborDaVila.Api.Finance;
 
 public static class FinanceEndpoints
@@ -24,9 +26,9 @@ public static class FinanceEndpoints
 
     private static (DateTime From, DateTime To) DefaultRange(DateTime? from, DateTime? to)
     {
-        var to2 = to ?? DateTime.UtcNow;
-        var from2 = from ?? to2.Date.AddDays(-30);
-        return (AsUtc(from2), AsUtc(to2));
+        var toUtc = to is null ? DateTime.UtcNow : AsUtc(to.Value);
+        var fromUtc = from is null ? BusinessDay.CurrentStartUtc().AddDays(-30) : AsUtc(from.Value);
+        return (fromUtc, toUtc);
     }
 
     private static DateTime AsUtc(DateTime value) =>

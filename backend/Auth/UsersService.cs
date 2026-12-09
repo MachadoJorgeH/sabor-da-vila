@@ -1,22 +1,15 @@
+using SaborDaVila.Api.Audit;
 using SaborDaVila.Api.Common;
+using SaborDaVila.Api.Database;
 
 namespace SaborDaVila.Api.Auth;
 
-public class UsersService
+public class UsersService(UserRepository repository, DbSessionFactory db, AuditService audit)
 {
-    private readonly UserRepository _repository;
-
-    public UsersService(UserRepository repository)
-    {
-        _repository = repository;
-    }
-
     public async Task<IReadOnlyList<UserSummary>> ListAsync()
     {
-        var users = await _repository.ListAsync();
-        return users
-            .Select(u => new UserSummary(u.Id, u.Email, u.Name, u.Role, u.CreatedAt))
-            .ToList();
+        var users = await repository.ListAsync();
+        return users.Select(ToSummary).ToList();
     }
 
     public async Task<UserSummary> CreateAsync(CreateUserInput input)
@@ -26,8 +19,13 @@ public class UsersService
             throw new ValidationException(error);
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(input.Password);
-        var user = await _repository.CreateAsync(input.Email, passwordHash, input.Name, input.Role);
-        return new UserSummary(user.Id, user.Email, user.Name, user.Role, user.CreatedAt);
+
+        await using var session = await db.BeginAsync();
+        var user = await repository.CreateAsync(
+            session, EmailAddress.Normalize(input.Email), passwordHash, input.Name.Trim(), input.Role);
+        await audit.RecordAsync(session, "create", "user", $"criou o usuário {Describe(user)}");
+        await session.CommitAsync();
+        return ToSummary(user);
     }
 
     public async Task<UserSummary?> UpdateAsync(Guid id, UpdateUserInput input)
@@ -36,15 +34,47 @@ public class UsersService
         if (error is not null)
             throw new ValidationException(error);
 
-        var passwordHash = input.Password is null
-            ? null
-            : BCrypt.Net.BCrypt.HashPassword(input.Password);
+        var passwordHash = input.Password is null ? null : BCrypt.Net.BCrypt.HashPassword(input.Password);
 
-        var user = await _repository.UpdateAsync(id, input.Name, input.Role, passwordHash);
-        return user is null
-            ? null
-            : new UserSummary(user.Id, user.Email, user.Name, user.Role, user.CreatedAt);
+        await using var session = await db.BeginAsync();
+        var adminCount = await repository.LockAdminsAsync(session);
+        var current = await repository.GetForUpdateAsync(session, id);
+        if (current is null)
+            return null;
+
+        if (current.Role == "admin" && input.Role != "admin" && adminCount <= 1)
+            throw new ConflictException("the last admin cannot be demoted");
+
+        var user = await repository.UpdateAsync(session, id, input.Name.Trim(), input.Role, passwordHash);
+        var changes = new List<string>();
+        if (current.Role != user!.Role) changes.Add($"perfil {current.Role} → {user.Role}");
+        if (current.Name != user.Name) changes.Add($"nome '{current.Name}' → '{user.Name}'");
+        if (passwordHash is not null) changes.Add("senha redefinida");
+        var detail = changes.Count == 0 ? "" : $" ({string.Join(", ", changes)})";
+
+        await audit.RecordAsync(session, "update", "user", $"atualizou o usuário {user.Email}{detail}");
+        await session.CommitAsync();
+        return ToSummary(user);
     }
 
-    public Task<bool> DeleteAsync(Guid id) => _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(Guid id)
+    {
+        await using var session = await db.BeginAsync();
+        var adminCount = await repository.LockAdminsAsync(session);
+        var current = await repository.GetForUpdateAsync(session, id);
+        if (current is null)
+            return false;
+
+        if (current.Role == "admin" && adminCount <= 1)
+            throw new ConflictException("the last admin cannot be deleted");
+
+        await repository.DeleteAsync(session, id);
+        await audit.RecordAsync(session, "delete", "user", $"excluiu o usuário {Describe(current)}");
+        await session.CommitAsync();
+        return true;
+    }
+
+    private static string Describe(User user) => $"{user.Email} ({user.Name}, {user.Role})";
+
+    private static UserSummary ToSummary(User u) => new(u.Id, u.Email, u.Name, u.Role, u.CreatedAt);
 }

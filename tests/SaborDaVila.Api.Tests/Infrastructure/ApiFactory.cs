@@ -1,10 +1,13 @@
 using System.Net.Http.Headers;
+using Dapper;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SaborDaVila.Api.Auth;
+using SaborDaVila.Api.Database;
 using Testcontainers.PostgreSql;
 
 namespace SaborDaVila.Api.Tests.Infrastructure;
@@ -14,7 +17,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private const string JwtSecret = "chave-de-teste-com-tamanho-suficiente-para-hmac-sha256";
     private const string TestPassword = "senha-de-teste-123";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
 
     private readonly string _uploadsPath =
         Path.Combine(Path.GetTempPath(), "sabor-da-vila-tests", Guid.NewGuid().ToString("N"));
@@ -42,6 +45,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jwt:Secret", JwtSecret);
         builder.UseSetting("Jwt:Issuer", "SaborDaVila");
         builder.UseSetting("Storage:UploadsPath", _uploadsPath);
+        builder.UseSetting("RateLimiting:LoginPermitLimit", "100000");
+    }
+
+    public async Task<T> ScalarAsync<T>(string sql, object? parameters = null)
+    {
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        return await conn.ExecuteScalarAsync<T>(sql, parameters) ?? throw new InvalidOperationException("query returned null");
+    }
+
+    public async Task<int> ExecuteAsync(string sql, object? parameters = null)
+    {
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        return await conn.ExecuteAsync(sql, parameters);
     }
 
     public async Task ResetDatabaseAsync()
@@ -59,50 +75,52 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await truncate.ExecuteNonQueryAsync();
     }
 
-    public async Task<HttpClient> CreateClientAsAsync(string role)
-    {
-        var email = $"{role}-{Guid.NewGuid():N}@teste.local";
+    public async Task<HttpClient> CreateClientAsAsync(string role) => (await CreateUserAndClientAsync(role)).Client;
 
-        using (var scope = Services.CreateScope())
-        {
-            var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
-            await auth.CreateUserAsync(email, TestPassword, $"Usuário {role}", role);
-        }
+    public async Task<(HttpClient Client, LoginResult Login)> CreateUserAndClientAsync(string role, string? email = null)
+    {
+        email ??= $"{role}-{Guid.NewGuid():N}@teste.local";
+        await CreateUserAsync(email, role);
 
         var client = CreateClient();
-        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginInput(email, TestPassword));
-        response.EnsureSuccessStatusCode();
-        var login = await response.Content.ReadFromJsonAsync<LoginResult>()
-            ?? throw new InvalidOperationException("login returned an empty body");
-
+        var login = await LoginAsync(client, email, TestPassword);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
-        return client;
+        return (client, login);
+    }
+
+    public async Task CreateUserAsync(string email, string role)
+    {
+        using var scope = Services.CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
+        await auth.CreateUserAsync(email, TestPassword, $"Usuário {role}", role);
+    }
+
+    public static string Password => TestPassword;
+
+    private static async Task<LoginResult> LoginAsync(HttpClient client, string email, string password)
+    {
+        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginInput(email, password));
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<LoginResult>()
+            ?? throw new InvalidOperationException("login returned an empty body");
+    }
+
+    public async Task<string> CreateEmptyDatabaseAsync()
+    {
+        var name = $"db_{Guid.NewGuid():N}";
+        await using (var conn = new NpgsqlConnection(ConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", conn);
+            await create.ExecuteNonQueryAsync();
+        }
+
+        return new NpgsqlConnectionStringBuilder(ConnectionString) { Database = name }.ConnectionString;
     }
 
     private async Task ApplyMigrationsAsync()
     {
-        var migrationsDir = FindMigrationsDirectory();
-        var scripts = Directory.GetFiles(migrationsDir, "*.up.sql").Order(StringComparer.Ordinal);
-
-        await using var conn = new NpgsqlConnection(ConnectionString);
-        await conn.OpenAsync();
-
-        foreach (var script in scripts)
-        {
-            await using var command = new NpgsqlCommand(await File.ReadAllTextAsync(script), conn);
-            await command.ExecuteNonQueryAsync();
-        }
-    }
-
-    private static string FindMigrationsDirectory()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "backend", "migrations");
-            if (Directory.Exists(candidate))
-                return candidate;
-        }
-
-        throw new DirectoryNotFoundException("backend/migrations not found above the test output directory");
+        await using var dataSource = NpgsqlDataSource.Create(ConnectionString);
+        await new MigrationRunner(dataSource, NullLogger<MigrationRunner>.Instance).RunAsync();
     }
 }
