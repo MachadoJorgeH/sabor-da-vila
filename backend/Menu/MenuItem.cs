@@ -19,6 +19,8 @@ public record MenuItemInput(
 {
     private static readonly HashSet<string> ValidCategories = new() { "Lanches", "Bebidas", "Sobremesas", "Pizzas", "Prato Feito", "Massas"};
 
+    public MenuItemInput Normalized() => this with { Name = Name?.Trim() ?? "", Category = Category?.Trim() ?? "" };
+
     public string? Validate()
     {
         if(string.IsNullOrWhiteSpace(Name))

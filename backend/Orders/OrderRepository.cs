@@ -150,6 +150,12 @@ public class OrderRepository(NpgsqlDataSource dataSource)
         return order is null ? null : (await LoadItemsAsync(session.Connection, [order], session.Transaction)).Single();
     }
 
+    public Task<long?> DeleteSaleOfOrderAsync(DbSession session, Guid orderId)
+    {
+        const string sql = "DELETE FROM sales WHERE order_id = @OrderId RETURNING total_cents";
+        return session.Connection.QuerySingleOrDefaultAsync<long?>(sql, new { OrderId = orderId }, session.Transaction);
+    }
+
     public async Task DeleteAsync(DbSession session, Guid id)
     {
         const string sql = "DELETE FROM orders WHERE id = @Id";

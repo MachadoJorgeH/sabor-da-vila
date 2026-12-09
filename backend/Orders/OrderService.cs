@@ -83,8 +83,11 @@ public class OrderService(
         if (order.Status == OrderStatus.Delivered && !canRemoveDelivered)
             throw new ForbiddenException("only admins can delete delivered orders");
 
+        var cancelledSaleCents = await repository.DeleteSaleOfOrderAsync(session, id);
         await repository.DeleteAsync(session, id);
-        await audit.RecordAsync(session, "delete", "order", $"excluiu o pedido {Describe(order)}");
+
+        var saleNote = cancelledSaleCents is { } cents ? $" e cancelou a venda de {AuditService.Money(cents)}" : "";
+        await audit.RecordAsync(session, "delete", "order", $"excluiu o pedido {Describe(order)}{saleNote}");
         await session.CommitAsync();
 
         await NotifyAsync();
@@ -93,7 +96,7 @@ public class OrderService(
 
     private static string Describe(Order order)
     {
-        var items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}x {i.Name}"));
+        var items = string.Join(", ", order.Items.Select(i => $"{i.Quantity}x {i.Name.Trim()}"));
         var total = order.Items.Sum(i => i.UnitPriceCents * i.Quantity);
         return $"da '{order.TableLabel}' ({StatusLabel(order.Status)}): {items}, total {AuditService.Money(total)}";
     }
